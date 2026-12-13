@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "oxlint src",
+    "lint": "oxlint src test",
+    "typecheck": "tsc -b",
+    "test": "node --experimental-strip-types --test test/*.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -1,0 +1,26 @@
+name: Express API validation
+
+on:
+  push:
+    branches: [main]
+    paths: ['services/api-express/**', 'package.json', 'package-lock.json', '.github/workflows/api-express-validation.yml']
+  pull_request:
+    paths: ['services/api-express/**', 'package.json', 'package-lock.json', '.github/workflows/api-express-validation.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint --workspace @showcase/api-express
+      - run: npm run typecheck --workspace @showcase/api-express
+      - run: npm run test --workspace @showcase/api-express

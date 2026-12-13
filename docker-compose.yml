@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: showcase
       POSTGRES_USER: showcase
-      POSTGRES_PASSWORD: local-dev-only
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     ports:
       - "5432:5432"
     volumes:
@@ -28,7 +28,7 @@ services:
     profiles: ["data-lab"]
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: "LocalDevOnly!ChangeMe123"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
     ports:
       - "1433:1433"
     volumes:

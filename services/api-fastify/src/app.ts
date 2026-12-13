@@ -1,5 +1,5 @@
 import 'reflect-metadata'
-import { BadRequestException, Body, Controller, Get, Inject, Injectable, Module, OnApplicationShutdown, OnModuleInit, Post } from '@nestjs/common'
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Inject, Injectable, Module, OnApplicationShutdown, OnModuleInit, Post } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify'
 import mercurius from 'mercurius'
@@ -15,7 +15,10 @@ const skills = [
 
 @Injectable()
 class InventoryService implements OnModuleInit, OnApplicationShutdown {
-  constructor(@Inject('DATABASE_POOL') private readonly pool: pg.Pool) {}
+  constructor(
+    @Inject('DATABASE_POOL') private readonly pool: pg.Pool,
+    @Inject('INVENTORY_WRITES_ENABLED') readonly writesEnabled: boolean,
+  ) {}
 
   async onModuleInit() {
     await this.pool.query(`
@@ -42,6 +45,7 @@ class InventoryService implements OnModuleInit, OnApplicationShutdown {
   }
 
   async create(body: unknown) {
+    if (!this.writesEnabled) throw new ForbiddenException('Inventory writes are disabled')
     const item = parseInventory(body)
     if (!item) throw new BadRequestException('Invalid name, category, or stock')
     const { rows } = await this.pool.query(
@@ -73,6 +77,11 @@ class ApiController {
     return this.inventory.list()
   }
 
+  @Get('inventory/settings')
+  getInventorySettings() {
+    return { writesEnabled: this.inventory.writesEnabled }
+  }
+
   @Post('inventory')
   createInventory(@Body() body: unknown) {
     return this.inventory.create(body)
@@ -81,10 +90,14 @@ class ApiController {
 
 export async function createApp(pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL ?? 'postgres://showcase:local-dev-only@localhost:5432/showcase',
-})) {
+}), options = { inventoryWritesEnabled: process.env.INVENTORY_WRITES_ENABLED === 'true' }) {
   @Module({
     controllers: [ApiController],
-    providers: [InventoryService, { provide: 'DATABASE_POOL', useValue: pool }],
+    providers: [
+      InventoryService,
+      { provide: 'DATABASE_POOL', useValue: pool },
+      { provide: 'INVENTORY_WRITES_ENABLED', useValue: options.inventoryWritesEnabled },
+    ],
   })
   class ConfiguredAppModule {}
   const app = await NestFactory.create<NestFastifyApplication>(ConfiguredAppModule, new FastifyAdapter())

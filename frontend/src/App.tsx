@@ -5,6 +5,7 @@ import { AgGridReact } from 'ag-grid-react'
 import { AllCommunityModule, ModuleRegistry, themeQuartz } from 'ag-grid-community'
 import type { ColDef } from 'ag-grid-community'
 import FormDesignerRemote from './FormDesignerRemote'
+import { parseInventorySettings } from './inventory-settings'
 import {
   Link,
   Outlet,
@@ -235,6 +236,7 @@ function InventoryPage() {
   const [items, setItems] = useState<InventoryItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [writesEnabled, setWritesEnabled] = useState<boolean | null>(null)
   const [name, setName] = useState('')
   const [category, setCategory] = useState('')
   const [stock, setStock] = useState('10')
@@ -243,11 +245,18 @@ function InventoryPage() {
   async function loadItems() {
     setLoading(true)
     setError('')
+    setWritesEnabled(null)
     try {
-      const response = await fetch('/api/inventory')
+      const [response, settingsResponse] = await Promise.all([
+        fetch('/api/inventory'),
+        fetch('/api/inventory/settings'),
+      ])
       if (!response.ok) throw new Error(`Inventory request failed (${response.status})`)
+      if (!settingsResponse.ok) throw new Error(`Inventory settings request failed (${settingsResponse.status})`)
       const data: InventoryItem[] = await response.json()
+      const settings = parseInventorySettings(await settingsResponse.json())
       setItems(data)
+      setWritesEnabled(settings.writesEnabled)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load inventory.')
     } finally {
@@ -282,17 +291,17 @@ function InventoryPage() {
     <PageIntro eyebrow="INTERACTIVE LAB / 02" title={<>Operations, at a<br /><em>glance.</em></>} description="A working inventory screen backed by PostgreSQL, Fastify REST endpoints, and an AG Grid data table." />
     <div className="inventory-toolbar">
       <div className="inventory-metrics"><div><strong>{items.length}</strong><small>CATALOG ITEMS</small></div><div><strong>{lowStock}</strong><small>NEEDS ATTENTION</small></div><div><strong>PostgreSQL</strong><small>DATA STORE</small></div></div>
-      <form className="add-item-form" onSubmit={(event) => { void addItem(event) }}>
+      {writesEnabled ? <form className="add-item-form" onSubmit={(event) => { void addItem(event) }}>
         <input aria-label="Item name" value={name} onChange={(event) => setName(event.target.value)} placeholder="New item name" required />
         <input aria-label="Category" value={category} onChange={(event) => setCategory(event.target.value)} placeholder="Category" required />
         <input aria-label="Stock quantity" type="number" min="0" value={stock} onChange={(event) => setStock(event.target.value)} className="stock-input" required />
         <Button type="submit" variant="contained" disableElevation className="mui-button">Add item <span>＋</span></Button>
-      </form>
+      </form> : writesEnabled === false ? <p>Inventory is read-only.</p> : null}
     </div>
     {error && <div className="error-banner" role="alert"><strong>API error</strong><span>{error}. Start PostgreSQL and the Fastify API, then refresh.</span><button type="button" onClick={() => { void loadItems() }}>Retry</button></div>}
     <section className={`grid-panel${compact ? ' grid-compact' : ''}`}>
       <div className="grid-heading"><div><span className="section-kicker">LIVE DATA</span><h2>Inventory catalog</h2></div><span className="grid-records">{loading ? 'LOADING…' : `${items.length} RECORDS`}</span></div>
-      {loading ? <div className="grid-loading">Connecting to the API…</div> : items.length === 0 && !error ? <div className="empty-state">No inventory items yet. Add one above to create the first record.</div> : <div className="inventory-grid"><AgGridReact rowData={items} columnDefs={inventoryColumns} theme={themeQuartz} domLayout="autoHeight" animateRows /></div>}
+      {loading ? <div className="grid-loading">Connecting to the API…</div> : items.length === 0 && !error ? <div className="empty-state">{writesEnabled ? 'No inventory items yet. Add one above to create the first record.' : 'No inventory items available.'}</div> : <div className="inventory-grid"><AgGridReact rowData={items} columnDefs={inventoryColumns} theme={themeQuartz} domLayout="autoHeight" animateRows /></div>}
     </section>
     <div className="lab-note"><span>API ROUTES</span><p><code>GET /api/inventory</code><code>POST /api/inventory</code><code>POST /graphql</code></p></div>
   </div>

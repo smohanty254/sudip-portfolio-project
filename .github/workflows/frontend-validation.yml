@@ -1,0 +1,26 @@
+name: Frontend shell validation
+
+on:
+  push:
+    branches: [main]
+    paths: ['frontend/**', 'package.json', 'package-lock.json', '.github/workflows/frontend-validation.yml']
+  pull_request:
+    paths: ['frontend/**', 'package.json', 'package-lock.json', '.github/workflows/frontend-validation.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint --workspace @showcase/frontend
+      - run: npm run typecheck --workspace @showcase/frontend
+      - run: npm run test --workspace @showcase/frontend

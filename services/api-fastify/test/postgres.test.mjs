@@ -6,7 +6,7 @@ import { createApp } from '../dist/app.js'
 
 test('REST and GraphQL use PostgreSQL', { skip: !process.env.TEST_DATABASE_URL }, async () => {
   const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL })
-  const app = await createApp(pool)
+  const app = await createApp(pool, { inventoryWritesEnabled: true })
   let createdId
   try {
     await app.init()

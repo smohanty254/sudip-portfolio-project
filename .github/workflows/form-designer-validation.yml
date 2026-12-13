@@ -1,0 +1,26 @@
+name: Form designer validation
+
+on:
+  push:
+    branches: [main]
+    paths: ['frontend-form-designer/**', 'package.json', 'package-lock.json', '.github/workflows/form-designer-validation.yml']
+  pull_request:
+    paths: ['frontend-form-designer/**', 'package.json', 'package-lock.json', '.github/workflows/form-designer-validation.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint --workspace @showcase/form-designer
+      - run: npm run typecheck --workspace @showcase/form-designer
+      - run: npm run test --workspace @showcase/form-designer

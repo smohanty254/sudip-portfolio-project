@@ -5,7 +5,7 @@ A portfolio and interactive engineering lab built to demonstrate the technologie
 ## What is included
 
 - React + TypeScript shell using TanStack Router, Context API, Material UI, Bootstrap CSS, and AG Grid.
-- A separately built Module Federation form-designer remote using React Hook Form, mounted in an independent React root.
+- A separately built Module Federation form-designer remote using React Hook Form, mounted in an independent React root. Fields support keyboard and pointer reordering, required and range rules, and conditional visibility.
 - NestJS with the Fastify adapter, exposing REST endpoints and a GraphQL API backed by PostgreSQL.
 - An independent Express service for a small legacy-integration example.
 - AWS Lambda and Azure Functions HTTP adapters around the capability showcase.
@@ -22,13 +22,17 @@ Requirements: Node.js 22.12+, npm, and a running Docker Desktop engine.
 
 ```powershell
 npm install
+Copy-Item .env.example .env
 docker compose up -d postgres
+$env:INVENTORY_WRITES_ENABLED = "true"
 npm run dev
 ```
 
 Open the Vite URL printed in the terminal (normally `http://localhost:5173`). The NestJS/Fastify API listens on port 4000 and is proxied through Vite. `npm run dev` first builds the remote, then serves it on port 4174. Rebuild and restart its preview after changing the remote. Run `npm run build`, `npm run lint`, and `npm test` for validation. PostgreSQL integration tests run when `TEST_DATABASE_URL` points to a dedicated test database; GitHub Actions provides one in an isolated service container.
 
 To run browser tests, install Chromium once with `npx playwright install chromium`, then run `npm run test:e2e`. The tests start isolated host and remote servers on ports 15173 and 14174; the inventory browser test mocks the API. GitHub Actions also runs npm dependency auditing and GitHub CodeQL scanning. These checks do not replace testing against a real PostgreSQL server or a security review.
+
+The shell, form-designer remote, NestJS API, and Express API each have a separate path-filtered GitHub Actions validation workflow with lint, type-check, and unit tests. The NestJS workflow also runs its PostgreSQL integration test. The shared CI workflow retains browser tests, dependency auditing, and CodeQL. These workflows validate changes; deployment stages are not configured yet.
 
 ### Microfrontend boundary
 
@@ -40,17 +44,19 @@ To start the optional database lab containers:
 docker compose --profile data-lab up -d
 ```
 
-The sample database credentials in Compose are for local development only. Replace them with managed secrets before using any container outside a local machine.
+Compose reads its database passwords from `.env`. The example values are for local development only; change both the PostgreSQL password and `DATABASE_URL` together if you change the defaults. The API does not automatically load `.env`; set `DATABASE_URL` in the shell when overriding its local default. Both Compose password variables must be present even when the optional SQL Server profile is not started. Do not use the example credentials outside a local machine.
+
+Inventory writes are disabled by default. The PowerShell command above enables unauthenticated writes only for local development. Do not set `INVENTORY_WRITES_ENABLED=true` on a public deployment; the deployed inventory should remain read-only. The API defaults to binding to `127.0.0.1`; set `HOST=0.0.0.0` in a hosted deployment.
 
 ## Showcase map
 
 | Area | Demonstration |
 | --- | --- |
 | Portfolio | Resume profile, projects, experience, and skill map |
-| Form Designer | Federated remote with React Hook Form-driven field configuration and live form preview |
+| Form Designer | Federated remote with reorderable fields, validation and visibility rules, and live form preview; changes are local to the current session |
 | Inventory | AG Grid backed by NestJS/Fastify REST; GraphQL query available at `/graphql` |
 | Architecture Lab | Microfrontend boundaries, React Router compatibility example, Express, cloud adapters, and database options |
 
 Azure and AWS adapters are examples for local development. Deployment is intentionally deferred; no cloud credentials or infrastructure are required to run the app.
 
-This is a local development showcase, **not production-ready**: the inventory API has no authentication or authorization, and the sample credentials and optional database containers must not be exposed publicly.
+This is a local development showcase, **not production-ready**: enabling inventory writes provides no authentication or authorization, and the sample credentials and optional database containers must not be exposed publicly.
