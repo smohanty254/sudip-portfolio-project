@@ -26,7 +26,9 @@ docker compose up -d postgres
 npm run dev
 ```
 
-Open the Vite URL printed in the terminal (normally `http://localhost:5173`). The NestJS/Fastify API listens on port 4000 and is proxied through Vite. `npm run dev` first builds the remote, then serves it on port 4174. Rebuild and restart its preview after changing the remote. Run `npm run build`, `npm run lint`, and `npm test` for validation. The API tests use a mock database; they do not prove PostgreSQL connectivity.
+Open the Vite URL printed in the terminal (normally `http://localhost:5173`). The NestJS/Fastify API listens on port 4000 and is proxied through Vite. `npm run dev` first builds the remote, then serves it on port 4174. Rebuild and restart its preview after changing the remote. Run `npm run build`, `npm run lint`, and `npm test` for validation. PostgreSQL integration tests run when `TEST_DATABASE_URL` points to a dedicated test database; GitHub Actions provides one in an isolated service container.
+
+To run browser tests, install Chromium once with `npx playwright install chromium`, then run `npm run test:e2e`. The tests start isolated host and remote servers on ports 15173 and 14174; the inventory browser test mocks the API. GitHub Actions also runs npm dependency auditing and GitHub CodeQL scanning. These checks do not replace testing against a real PostgreSQL server or a security review.
 
 ### Microfrontend boundary
 

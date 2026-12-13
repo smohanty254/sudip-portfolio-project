@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core'
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify'
 import mercurius from 'mercurius'
 import pg from 'pg'
+import { parseInventory } from './inventory-validation.js'
 
 const skills = [
   { area: 'Frontend', technologies: ['React', 'TypeScript', 'TanStack Router', 'Microfrontends', 'React Hook Form', 'AG Grid'] },
@@ -41,24 +42,13 @@ class InventoryService implements OnModuleInit, OnApplicationShutdown {
   }
 
   async create(body: unknown) {
-    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-      throw new BadRequestException('Expected an inventory item')
-    }
-    const input = body as Record<string, unknown>
-    const { name, category, stock } = input
-    if (
-      Object.keys(input).some((key) => !['name', 'category', 'stock'].includes(key)) ||
-      typeof name !== 'string' || name.trim().length === 0 || name.trim().length > 120 ||
-      typeof category !== 'string' || category.trim().length === 0 || category.trim().length > 80 ||
-      typeof stock !== 'number' || !Number.isInteger(stock) || stock < 0 || stock > 2147483647
-    ) {
-      throw new BadRequestException('Invalid name, category, or stock')
-    }
+    const item = parseInventory(body)
+    if (!item) throw new BadRequestException('Invalid name, category, or stock')
     const { rows } = await this.pool.query(
       `INSERT INTO inventory (name, category, stock) VALUES ($1, $2, $3)
        RETURNING id, name, category, stock,
        CASE WHEN stock < 10 THEN 'Low stock' ELSE 'Healthy' END AS status`,
-      [name.trim(), category.trim(), stock],
+      [item.name, item.category, item.stock],
     )
     return rows[0]
   }

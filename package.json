@@ -12,12 +12,15 @@
   "scripts": {
     "dev": "npm run build --workspace @showcase/form-designer && concurrently -k -n web,forms,api,express -c cyan,magenta,green,yellow \"npm:dev --workspace frontend\" \"npm:preview --workspace @showcase/form-designer\" \"npm:dev --workspace @showcase/api-fastify\" \"npm:dev --workspace @showcase/api-express\"",
     "build": "npm run build --workspace @showcase/form-designer && npm run build --workspace frontend && npm run build --workspace @showcase/api-fastify && npm run build --workspace @showcase/api-express && npm run build --workspace @showcase/cloud-adapters",
-    "lint": "npm run lint --workspace frontend && npm run lint --workspace @showcase/form-designer",
+    "lint": "npm run lint --workspace frontend && npm run lint --workspace @showcase/form-designer && oxlint services tests playwright.config.ts",
     "test": "npm run test --workspace @showcase/api-fastify",
+    "test:e2e": "npm run build --workspace @showcase/form-designer && playwright test",
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose down"
   },
   "devDependencies": {
-    "concurrently": "^9.2.1"
+    "@playwright/test": "^1.66.0",
+    "concurrently": "^9.2.1",
+    "oxlint": "^1.94.0"
   }
 }
