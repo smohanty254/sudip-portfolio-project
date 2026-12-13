@@ -23,9 +23,13 @@ test('federated form supports validation, preview and navigation', async ({ page
 
 test('designer reorders fields and enforces conditional rules', async ({ page }) => {
   await page.goto('/forms')
+  await page.locator('.field-list').scrollIntoViewIfNeeded()
   await page.getByLabel('Drag Work email to reorder').focus()
   await page.keyboard.press('Space')
   await expect(page.locator('[id^="DndLiveRegion"]')).toContainText('droppable area email')
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+  }))
   await page.keyboard.press('ArrowUp')
   await expect(page.locator('[id^="DndLiveRegion"]')).toContainText('droppable area name')
   await page.locator('.field-row').first().evaluate(async (element) => {
