@@ -1,0 +1,23 @@
+{
+  "name": "sudip-fullstack-showcase",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "frontend",
+    "frontend-form-designer",
+    "services/api-fastify",
+    "services/api-express",
+    "services/cloud-adapters"
+  ],
+  "scripts": {
+    "dev": "npm run build --workspace @showcase/form-designer && concurrently -k -n web,forms,api,express -c cyan,magenta,green,yellow \"npm:dev --workspace frontend\" \"npm:preview --workspace @showcase/form-designer\" \"npm:dev --workspace @showcase/api-fastify\" \"npm:dev --workspace @showcase/api-express\"",
+    "build": "npm run build --workspace @showcase/form-designer && npm run build --workspace frontend && npm run build --workspace @showcase/api-fastify && npm run build --workspace @showcase/api-express && npm run build --workspace @showcase/cloud-adapters",
+    "lint": "npm run lint --workspace frontend && npm run lint --workspace @showcase/form-designer",
+    "test": "npm run test --workspace @showcase/api-fastify",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

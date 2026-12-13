@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: showcase
+      POSTGRES_USER: showcase
+      POSTGRES_PASSWORD: local-dev-only
+    ports:
+      - "5432:5432"
+    volumes:
+      - showcase-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U showcase -d showcase"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mongodb:
+    image: mongo:8
+    profiles: ["data-lab"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - showcase-mongo:/data/db
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    profiles: ["data-lab"]
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "LocalDevOnly!ChangeMe123"
+    ports:
+      - "1433:1433"
+    volumes:
+      - showcase-sqlserver:/var/opt/mssql
+
+volumes:
+  showcase-postgres:
+  showcase-mongo:
+  showcase-sqlserver:
