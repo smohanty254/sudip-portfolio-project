@@ -48,6 +48,10 @@ Compose reads its database passwords from `.env`. The example values are for loc
 
 Inventory writes are disabled by default. The PowerShell command above enables unauthenticated writes only for local development. Do not set `INVENTORY_WRITES_ENABLED=true` on a public deployment; the deployed inventory should remain read-only. The API defaults to binding to `127.0.0.1`; set `HOST=0.0.0.0` in a hosted deployment.
 
+For optional read-only Redis caching, start `docker compose up -d redis postgres`, remove `INVENTORY_WRITES_ENABLED` from the shell, and set `$env:REDIS_URL = "redis://127.0.0.1:6379"`. The API caches inventory for up to 15 seconds; external database changes may not appear immediately. Configuring Redis together with inventory writes fails at startup. When configured, Redis failures fail requests rather than silently bypassing the cache; restart the API after restoring Redis. Use a dedicated, authenticated, TLS-protected Redis service in hosted environments; the local container is not suitable for public exposure. The API does not automatically load `.env`.
+
+Redis integration tests run when `TEST_REDIS_URL` points to a dedicated test instance; they delete the `showcase:inventory:v1` key. CI supplies an isolated Redis service.
+
 ## Showcase map
 
 | Area | Demonstration |

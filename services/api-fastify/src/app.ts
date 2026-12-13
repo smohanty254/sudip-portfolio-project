@@ -4,6 +4,8 @@ import { NestFactory } from '@nestjs/core'
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify'
 import mercurius from 'mercurius'
 import pg from 'pg'
+import { connectInventoryCache } from './inventory-cache.js'
+import type { InventoryCache } from './inventory-cache.js'
 import { parseInventory } from './inventory-validation.js'
 
 const skills = [
@@ -18,6 +20,7 @@ class InventoryService implements OnModuleInit, OnApplicationShutdown {
   constructor(
     @Inject('DATABASE_POOL') private readonly pool: pg.Pool,
     @Inject('INVENTORY_WRITES_ENABLED') readonly writesEnabled: boolean,
+    @Inject('INVENTORY_CACHE') private readonly cache: InventoryCache | null,
   ) {}
 
   async onModuleInit() {
@@ -33,14 +36,20 @@ class InventoryService implements OnModuleInit, OnApplicationShutdown {
   }
 
   async onApplicationShutdown() {
+    if (this.cache) await this.cache.close()
     await this.pool.end()
   }
 
   async list() {
+    if (this.cache) {
+      const cached = await this.cache.get()
+      if (cached !== null) return cached
+    }
     const { rows } = await this.pool.query(
       'SELECT id, name, category, stock, CASE WHEN stock < 10 THEN $1 ELSE $2 END AS status FROM inventory ORDER BY id',
       ['Low stock', 'Healthy'],
     )
+    if (this.cache) await this.cache.set(rows)
     return rows
   }
 
@@ -90,13 +99,21 @@ class ApiController {
 
 export async function createApp(pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL ?? 'postgres://showcase:local-dev-only@localhost:5432/showcase',
-}), options = { inventoryWritesEnabled: process.env.INVENTORY_WRITES_ENABLED === 'true' }) {
+}), options: { inventoryWritesEnabled: boolean; redisUrl?: string } = {
+  inventoryWritesEnabled: process.env.INVENTORY_WRITES_ENABLED === 'true',
+  redisUrl: process.env.REDIS_URL,
+}) {
+  if (options.redisUrl && options.inventoryWritesEnabled) {
+    throw new Error('Redis inventory caching requires inventory writes to be disabled')
+  }
+  const cache = options.redisUrl ? await connectInventoryCache(options.redisUrl) : null
   @Module({
     controllers: [ApiController],
     providers: [
       InventoryService,
       { provide: 'DATABASE_POOL', useValue: pool },
       { provide: 'INVENTORY_WRITES_ENABLED', useValue: options.inventoryWritesEnabled },
+      { provide: 'INVENTORY_CACHE', useValue: cache },
     ],
   })
   class ConfiguredAppModule {}

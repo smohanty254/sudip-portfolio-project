@@ -13,6 +13,15 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
       postgres:
         image: postgres:17-alpine
         env:
@@ -28,6 +37,7 @@ jobs:
           --health-retries 5
     env:
       TEST_DATABASE_URL: postgres://showcase_test:local_ci_only@localhost:5432/showcase_test
+      TEST_REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
