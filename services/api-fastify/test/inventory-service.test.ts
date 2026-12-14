@@ -41,6 +41,39 @@ describe('InventoryService database operations', () => {
     await pool.end()
   })
 
+  test('initializes storage and reads default and saved settings', async () => {
+    const pool = new pg.Pool()
+    const empty = { rows: [], rowCount: 0, command: 'SELECT', oid: 0, fields: [] }
+    const query = jest.spyOn(pool, 'query')
+      .mockResolvedValueOnce(empty)
+      .mockResolvedValueOnce(empty)
+      .mockResolvedValueOnce(empty)
+      .mockResolvedValueOnce({ ...empty, rows: [{ query_timeout_ms: 4500 }], rowCount: 1 })
+    const service = new InventoryService(pool, false, null)
+    try {
+      await service.onModuleInit()
+      expect(query).toHaveBeenNthCalledWith(1, expect.stringContaining('CREATE TABLE IF NOT EXISTS inventory'))
+      expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining('CREATE TABLE IF NOT EXISTS app_settings'))
+      const { defaultSettings } = await import('../src/app-settings.js')
+      await expect(service.getSettings()).resolves.toEqual(defaultSettings)
+      await expect(service.getSettings()).resolves.toEqual({ queryTimeoutMs: 4500 })
+    } finally {
+      await service.onApplicationShutdown()
+    }
+  })
+
+  test('creates a validated inventory item when writes are enabled', async () => {
+    const pool = new pg.Pool()
+    const item = { id: '1', name: 'Widget', category: 'Tests', stock: 3, status: 'Low stock' }
+    const query = jest.spyOn(pool, 'query').mockResolvedValueOnce({ rows: [item], rowCount: 1, command: 'INSERT', oid: 0, fields: [] })
+    try {
+      await expect(new InventoryService(pool, true, null).create({ name: ' Widget ', category: 'Tests', stock: 3 })).resolves.toEqual(item)
+      expect(query).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO inventory'), ['Widget', 'Tests', 3])
+    } finally {
+      await pool.end()
+    }
+  })
+
   test('uses the cache on hits and stores database results on misses', async () => {
     const pool = new pg.Pool()
     const rows = [{ id: '1', name: 'Widget', category: 'Tests', stock: 3, status: 'Low stock' }]

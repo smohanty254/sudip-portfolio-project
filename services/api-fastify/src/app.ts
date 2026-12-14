@@ -1,5 +1,5 @@
 import 'reflect-metadata'
-import { BeforeApplicationShutdown, Body, Controller, Get, Headers, Inject, Injectable, Module, Post, Put } from '@nestjs/common'
+import { BeforeApplicationShutdown, Injectable, Module } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify'
 import mercurius from 'mercurius'
@@ -7,14 +7,8 @@ import pg from 'pg'
 import { connectInventoryCache } from './inventory-cache.js'
 import { createAdminAuthorizer } from './admin-auth.js'
 import { InventoryService } from './inventory-service.js'
+import { ApiController, skills } from './api-controller.js'
 import type { Server as SocketServer } from 'socket.io'
-
-const skills = [
-  { area: 'Frontend', technologies: ['React', 'TypeScript', 'TanStack Router', 'Microfrontends', 'React Hook Form', 'AG Grid'] },
-  { area: 'Backend', technologies: ['Node.js', 'NestJS', 'Fastify', 'Express.js', 'REST', 'GraphQL'] },
-  { area: 'Data & cloud', technologies: ['PostgreSQL', 'SQL Server', 'MongoDB', 'AWS Lambda', 'Azure Functions'] },
-  { area: 'Delivery', technologies: ['Docker', 'GitHub Actions', 'Azure DevOps', 'CI/CD', 'Oxlint'] },
-]
 
 @Injectable()
 export class CollaborationLifecycle implements BeforeApplicationShutdown {
@@ -23,50 +17,6 @@ export class CollaborationLifecycle implements BeforeApplicationShutdown {
   beforeApplicationShutdown() {
     this.server?.disconnectSockets(true)
     this.server?.engine.close()
-  }
-}
-
-@Controller('api')
-class ApiController {
-  constructor(
-    @Inject(InventoryService) private readonly inventory: InventoryService,
-    @Inject('ADMIN_AUTHORIZER') private readonly authorizeAdmin: ReturnType<typeof createAdminAuthorizer>,
-  ) {}
-
-  @Get('health')
-  health() {
-    return { status: 'ok', service: 'nestjs-fastify-api' }
-  }
-
-  @Get('skills')
-  getSkills() {
-    return skills
-  }
-
-  @Get('inventory')
-  getInventory() {
-    return this.inventory.list()
-  }
-
-  @Get('inventory/settings')
-  getInventorySettings() {
-    return { writesEnabled: this.inventory.writesEnabled }
-  }
-
-  @Post('inventory')
-  createInventory(@Body() body: unknown) {
-    return this.inventory.create(body)
-  }
-
-  @Get('settings')
-  getSettings() {
-    return this.inventory.getSettings()
-  }
-
-  @Put('settings')
-  async updateSettings(@Headers('authorization') authorization: string | undefined, @Body() body: unknown) {
-    await this.authorizeAdmin(authorization)
-    return this.inventory.saveSettings(body)
   }
 }
 

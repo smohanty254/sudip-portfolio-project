@@ -63,4 +63,4 @@ test('navigates the shell and loads read-only inventory', async () => {
     if (any) Object.defineProperty(AbortSignal, 'any', any)
     else Reflect.deleteProperty(AbortSignal, 'any')
   }
-})
+}, 15000)

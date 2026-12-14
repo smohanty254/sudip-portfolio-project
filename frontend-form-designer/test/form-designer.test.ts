@@ -37,3 +37,37 @@ test('configures, reorders and removes a validated form field', async () => {
     else Reflect.deleteProperty(crypto, 'randomUUID')
   }
 }, 15000)
+
+test('enforces visibility dependencies and submits the visible preview', async () => {
+  const { default: FormDesigner } = await import('../src/FormDesigner')
+  try {
+    render(React.createElement(FormDesigner))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Full name' }))
+    fireEvent.change(screen.getByLabelText('Show when field'), { target: { value: 'email' } })
+    fireEvent.click(screen.getByRole('button', { name: /Save field/ }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Enter a value for the visibility rule')
+    fireEvent.change(screen.getByLabelText('Equals value'), { target: { value: 'admin@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: /Save field/ }))
+    await screen.findByRole('button', { name: /Add field/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Work email' }))
+    expect(screen.getByRole('alert').textContent).toContain('dependent visibility rules')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Work email' }))
+    fireEvent.change(screen.getByLabelText('Show when field'), { target: { value: 'name' } })
+    fireEvent.change(screen.getByLabelText('Equals value'), { target: { value: 'Alice' } })
+    fireEvent.click(screen.getByRole('button', { name: /Save field/ }))
+    expect((await screen.findByRole('alert')).textContent).toContain('cycle')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel editing' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Full name' }))
+    fireEvent.change(screen.getByLabelText('Show when field'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: /Save field/ }))
+    await screen.findByRole('button', { name: /Add field/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Work email' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Full name *' }), { target: { value: 'Alice' } })
+    fireEvent.click(screen.getByRole('button', { name: /Submit preview/ }))
+    expect((await screen.findByText(/"name": "Alice"/)).textContent).toContain('"name": "Alice"')
+  } finally {
+    cleanup()
+  }
+}, 15000)

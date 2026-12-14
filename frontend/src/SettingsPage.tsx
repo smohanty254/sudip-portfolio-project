@@ -1,17 +1,9 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { InteractionRequiredAuthError, PublicClientApplication } from '@azure/msal-browser'
+import { InteractionRequiredAuthError } from '@azure/msal-browser'
 import { useQueryClient } from '@tanstack/react-query'
 import { fetchWithTimeout, parseAppSettings, useAppSettings } from './settings'
-
-const tenantId: string | undefined = import.meta.env.VITE_ENTRA_TENANT_ID
-const spaClientId: string | undefined = import.meta.env.VITE_ENTRA_SPA_CLIENT_ID
-const apiClientId: string | undefined = import.meta.env.VITE_ENTRA_API_CLIENT_ID
-
-const msal = tenantId && spaClientId && apiClientId ? new PublicClientApplication({
-  auth: { clientId: spaClientId, authority: `https://login.microsoftonline.com/${tenantId}`, redirectUri: window.location.origin },
-}) : null
-const scope = apiClientId ? `api://${apiClientId}/access_as_user` : ''
+import { msal, scope } from './auth-config'
 
 export default function SettingsPage() {
   const settings = useAppSettings()

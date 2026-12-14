@@ -1,23 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { InteractionRequiredAuthError, PublicClientApplication } from '@azure/msal-browser'
+import { InteractionRequiredAuthError } from '@azure/msal-browser'
 import { io } from 'socket.io-client'
 import type { Socket } from 'socket.io-client'
 import type { FieldDefinition } from './form-rules'
+import { collaborationAuth as msal, collaborationEnabled as enabled, collaborationScope as scope, collaborationUrl } from './collaboration-config'
 
 type Document = { revision: number; fields: FieldDefinition[] }
 type Reply = { ok: boolean; document?: Document; conflict?: boolean; error?: string }
 type Status = 'local' | 'connecting' | 'ready' | 'offline'
 
-const tenantId: string | undefined = import.meta.env.VITE_ENTRA_TENANT_ID
-const spaClientId: string | undefined = import.meta.env.VITE_ENTRA_SPA_CLIENT_ID
-const apiClientId: string | undefined = import.meta.env.VITE_ENTRA_API_CLIENT_ID
-const msal = tenantId && spaClientId && apiClientId ? new PublicClientApplication({
-  auth: { clientId: spaClientId, authority: `https://login.microsoftonline.com/${tenantId}`, redirectUri: window.location.origin },
-}) : null
-const scope = apiClientId ? `api://${apiClientId}/access_as_user` : ''
-
 export function useCollaboration(setFields: (fields: FieldDefinition[]) => void) {
-  const enabled = import.meta.env.VITE_COLLABORATION_ENABLED === 'true'
   const [status, setStatus] = useState<Status>(enabled ? 'offline' : 'local')
   const [dirty, setDirty] = useState(false)
   const [conflict, setConflict] = useState(false)
@@ -71,7 +63,7 @@ export function useCollaboration(setFields: (fields: FieldDefinition[]) => void)
     void msal.initialize().then(() => { if (active) setAuthReady(true) }).catch((cause: unknown) => {
       if (active) setError(cause instanceof Error ? cause.message : 'Could not initialize Entra authentication.')
     })
-    const socket = io(import.meta.env.VITE_COLLABORATION_URL || window.location.origin, { transports: ['websocket'], autoConnect: false })
+    const socket = io(collaborationUrl, { transports: ['websocket'], autoConnect: false })
     socketRef.current = socket
     function receive(document: Document) {
       if (!document || !Number.isInteger(document.revision) || !Array.isArray(document.fields)) {
