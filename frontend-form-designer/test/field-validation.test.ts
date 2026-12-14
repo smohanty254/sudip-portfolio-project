@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
-import { validateFieldLabel } from '../src/field-validation.ts'
+import { test } from '@jest/globals'
+import { validateFieldLabel } from '../src/field-validation'
 
 test('requires at least two non-padding characters', () => {
   assert.equal(validateFieldLabel('  '), 'Enter at least two characters.')

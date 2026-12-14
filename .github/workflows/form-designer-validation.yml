@@ -24,3 +24,4 @@ jobs:
       - run: npm run lint --workspace @showcase/form-designer
       - run: npm run typecheck --workspace @showcase/form-designer
       - run: npm run test --workspace @showcase/form-designer
+      - run: npm run test --workspace @showcase/form-designer -- --coverage

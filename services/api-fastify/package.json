@@ -9,7 +9,7 @@
     "lint": "oxlint src test",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node dist/server.js",
-    "test": "npm run build && npm run test:unit && node --test test/*.test.mjs",
+    "test": "npm run build && npm run test:unit && node --experimental-strip-types --test test/*.integration.ts",
     "test:unit": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --runInBand"
   },
   "dependencies": {

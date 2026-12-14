@@ -24,3 +24,4 @@ jobs:
       - run: npm run lint --workspace @showcase/api-express
       - run: npm run typecheck --workspace @showcase/api-express
       - run: npm run test --workspace @showcase/api-express
+      - run: npm run test --workspace @showcase/api-express -- --coverage

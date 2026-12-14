@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
-import { parseInventory } from '../dist/inventory-validation.js'
+import { test } from '@jest/globals'
+import { parseInventory } from '../src/inventory-validation.js'
 
 test('trims valid fields and allows zero stock', () => {
   assert.deepEqual(parseInventory({ name: ' Pen ', category: ' Office ', stock: 0 }), {

@@ -34,5 +34,7 @@ export function createAdminAuthorizer(config?: AdminAuthConfig, keySet?: JWTVeri
         !Array.isArray(payload.roles) || !payload.roles.includes('Settings.Admin')) {
       throw new ForbiddenException('Settings administrator role required')
     }
+    if (typeof payload.exp !== 'number') throw new UnauthorizedException('Invalid access token')
+    return payload.exp * 1000
   }
 }

@@ -24,3 +24,4 @@ jobs:
       - run: npm run lint --workspace @showcase/frontend
       - run: npm run typecheck --workspace @showcase/frontend
       - run: npm run test --workspace @showcase/frontend
+      - run: npm run test --workspace @showcase/frontend -- --coverage

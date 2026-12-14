@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
-import { parseInventorySettings } from '../src/inventory-settings.ts'
+import { test } from '@jest/globals'
+import { parseInventorySettings } from '../src/inventory-settings'
 
 test('reads the inventory write setting', () => {
   assert.deepEqual(parseInventorySettings({ writesEnabled: true }), { writesEnabled: true })

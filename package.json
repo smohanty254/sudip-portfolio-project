@@ -19,8 +19,15 @@
     "db:down": "docker compose down"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.3.0",
     "@playwright/test": "^1.66.0",
+    "@types/jest": "^29.5.14",
     "concurrently": "^9.2.1",
+    "cross-env": "^7.0.3",
+    "jest": "^29.7.0",
+    "jest-environment-jsdom": "^29.7.0",
+    "ts-jest": "^29.4.0",
+    "typescript": "~5.9.3",
     "oxlint": "^1.94.0"
   }
 }

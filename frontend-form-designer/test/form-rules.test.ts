@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
-import { hasCircularVisibility, isFieldVisible, parseBounds } from '../src/form-rules.ts'
+import { test } from '@jest/globals'
+import { hasCircularVisibility, isFieldVisible, parseBounds } from '../src/form-rules'
+import type { FieldDefinition } from '../src/form-rules'
 
 test('validates numeric and text length bounds', () => {
   assert.deepEqual(parseBounds('text', '2', '8'), { min: 2, max: 8 })
@@ -11,7 +12,7 @@ test('validates numeric and text length bounds', () => {
 })
 
 test('evaluates conditional visibility through dependencies and rejects cycles', () => {
-  const fields = [
+  const fields: FieldDefinition[] = [
     { id: 'a', label: 'A', type: 'text', required: false },
     { id: 'b', label: 'B', type: 'text', required: false, visibleWhen: { fieldId: 'a', equals: 'yes' } },
     { id: 'c', label: 'C', type: 'text', required: false, visibleWhen: { fieldId: 'b', equals: 'ok' } },

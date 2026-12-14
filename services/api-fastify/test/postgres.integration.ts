@@ -45,7 +45,7 @@ test('collaboration uses PostgreSQL revision checks', { skip: !process.env.TEST_
   let socket
   try {
     await app.init()
-    app.get(CollaborationLifecycle).server = await createCollaborationServer(app.getHttpServer(), pool, ['http://localhost:5173'])
+    app.get(CollaborationLifecycle).server = await createCollaborationServer(app.getHttpServer(), pool, ['http://localhost:5173'], async () => Date.now() + 60000)
     await pool.query('DELETE FROM shared_form WHERE id = TRUE')
     await pool.query('INSERT INTO shared_form (id, fields) VALUES (TRUE, $1::jsonb)', [JSON.stringify([])])
     await app.listen(0, '127.0.0.1')

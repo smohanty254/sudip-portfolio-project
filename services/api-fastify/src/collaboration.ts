@@ -2,6 +2,7 @@ import type { Server as HttpServer } from 'node:http'
 import type pg from 'pg'
 import { Server } from 'socket.io'
 import { z } from 'zod'
+import type { createAdminAuthorizer } from './admin-auth.js'
 
 const fieldSchema = z.object({
   id: z.string().regex(/^[A-Za-z0-9-]{1,64}$/),
@@ -42,7 +43,12 @@ const initialFields = [
   { id: 'email', label: 'Work email', type: 'email', required: true },
 ]
 
-export async function createCollaborationServer(server: HttpServer, pool: pg.Pool, origins: string[]) {
+export async function createCollaborationServer(
+  server: HttpServer,
+  pool: pg.Pool,
+  origins: string[],
+  authorize: ReturnType<typeof createAdminAuthorizer>,
+) {
   if (!origins.length) throw new Error('Collaboration requires an explicit origin allowlist')
   await pool.query(`CREATE TABLE IF NOT EXISTS shared_form (
     id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id),
@@ -57,6 +63,23 @@ export async function createCollaborationServer(server: HttpServer, pool: pg.Poo
   })
   const clients = new Map<string, number>()
   const rates = new Map<string, { started: number; count: number }>()
+
+  io.use((socket, next) => {
+    const token: unknown = socket.handshake.auth.token
+    authorize(typeof token === 'string' ? `Bearer ${token}` : undefined)
+      .then((expiresAt) => {
+        if (typeof expiresAt !== 'number' || expiresAt <= Date.now()) {
+          next(new Error('Authentication failed'))
+          return
+        }
+        socket.data.expiresAt = expiresAt
+        next()
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof Error && 'getStatus' in error)) console.error('Collaboration authorization failed:', error)
+        next(new Error('Authentication failed'))
+      })
+  })
 
   function allowEvent(ip: string) {
     const now = Date.now()
@@ -80,11 +103,20 @@ export async function createCollaborationServer(server: HttpServer, pool: pg.Poo
       return
     }
     clients.set(ip, count + 1)
+    const expiresAt: number = socket.data.expiresAt
+    let expiryTimer: ReturnType<typeof setTimeout>
+    function disconnectWhenExpired() {
+      const remaining = expiresAt - Date.now()
+      if (remaining <= 0) socket.disconnect(true)
+      else expiryTimer = setTimeout(disconnectWhenExpired, Math.min(remaining, 2147483647))
+    }
     socket.on('disconnect', () => {
+      clearTimeout(expiryTimer)
       const remaining = (clients.get(ip) ?? 1) - 1
       if (remaining) clients.set(ip, remaining)
       else clients.delete(ip)
     })
+    disconnectWhenExpired()
     socket.on('form:load', async (ack: unknown) => {
       if (typeof ack !== 'function') return
       if (!allowEvent(ip)) { ack({ ok: false, error: 'Too many requests' }); return }

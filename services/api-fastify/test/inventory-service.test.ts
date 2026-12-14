@@ -40,4 +40,23 @@ describe('InventoryService database operations', () => {
     await expect(new InventoryService(pool, false, null).list()).rejects.toThrow('database unavailable')
     await pool.end()
   })
+
+  test('uses the cache on hits and stores database results on misses', async () => {
+    const pool = new pg.Pool()
+    const rows = [{ id: '1', name: 'Widget', category: 'Tests', stock: 3, status: 'Low stock' }]
+    const query = jest.spyOn(pool, 'query').mockResolvedValue({ rows, rowCount: 1, command: 'SELECT', oid: 0, fields: [] })
+    const cache = {
+      get: jest.fn<() => Promise<unknown[] | null>>().mockResolvedValueOnce(rows).mockResolvedValueOnce(null),
+      set: jest.fn<(items: unknown[]) => Promise<void>>().mockResolvedValue(undefined),
+      close: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
+    }
+    const service = new InventoryService(pool, false, cache)
+    await expect(service.list()).resolves.toEqual(rows)
+    expect(query).not.toHaveBeenCalled()
+    await expect(service.list()).resolves.toEqual(rows)
+    expect(query).toHaveBeenCalledTimes(1)
+    expect(cache.set).toHaveBeenCalledWith(rows)
+    await service.onApplicationShutdown()
+    expect(cache.close).toHaveBeenCalledTimes(1)
+  })
 })

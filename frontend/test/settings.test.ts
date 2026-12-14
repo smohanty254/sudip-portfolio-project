@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
-import { fetchWithTimeout, parseAppSettings } from '../src/settings.ts'
+import { test } from '@jest/globals'
+import { fetchWithTimeout, parseAppSettings } from '../src/settings'
 
 test('rejects invalid public settings', () => {
   assert.deepEqual(parseAppSettings({ queryTimeoutMs: 5000 }), { queryTimeoutMs: 5000 })
@@ -12,7 +12,9 @@ test('rejects invalid public settings', () => {
 test('timeouts and query cancellations abort requests', async () => {
   const original = globalThis.fetch
   globalThis.fetch = (_url, init) => new Promise((_resolve, reject) => {
-    init.signal.addEventListener('abort', () => reject(init.signal.reason), { once: true })
+    const signal = init?.signal
+    if (!signal) throw new Error('Missing request signal')
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true })
   })
   try {
     await assert.rejects(fetchWithTimeout('/test', 20), { name: 'TimeoutError' })

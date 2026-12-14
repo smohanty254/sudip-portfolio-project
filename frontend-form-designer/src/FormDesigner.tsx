@@ -142,9 +142,10 @@ export default function FormDesigner() {
       {collaboration.status !== 'local' && <div className="lab-note">
         <span>SHARED FORM · {collaboration.status.toUpperCase()}</span>
         <p>{collaboration.conflict ? 'The shared form changed. Your local edits are preserved; reload to discard them before saving.' : collaboration.dirty ? 'You have unsaved local edits.' : collaboration.status === 'ready' ? 'Your form matches the latest shared revision.' : 'The shared form is not synchronized.'}</p>
+        {collaboration.status === 'offline' && <button type="button" disabled={!collaboration.authReady} onClick={() => { void collaboration.connect() }}>Sign in to collaborate</button>}
         {fieldDraftDirty && <p>Save or cancel the field configuration before saving the shared form.</p>}
         <button type="button" disabled={!collaboration.dirty || fieldDraftDirty || collaboration.saving || collaboration.conflict || collaboration.status !== 'ready'} onClick={() => collaboration.save(fields)}>Save shared form</button>
-        <button type="button" disabled={collaboration.saving} onClick={() => {
+        <button type="button" disabled={collaboration.saving || collaboration.status === 'offline'} onClick={() => {
           if (collaboration.status === 'ready') { setEditing(null); reset(emptySettings); setConfigurationError('') }
           collaboration.reload()
         }}>{collaboration.status === 'ready' ? 'Discard local edits and reload' : 'Retry shared form connection'}</button>

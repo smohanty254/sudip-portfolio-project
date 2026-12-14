@@ -48,6 +48,10 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm test
+      - run: npm run test --workspace @showcase/frontend -- --coverage
+      - run: npm run test --workspace @showcase/form-designer -- --coverage
+      - run: npm run test:unit --workspace @showcase/api-fastify -- --coverage
+      - run: npm run test --workspace @showcase/api-express -- --coverage
       - run: npm audit --audit-level=high
 
   browser-tests:

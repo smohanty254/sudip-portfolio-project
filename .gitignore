@@ -9,3 +9,4 @@ frontend/dist/
 !.env.example
 playwright-report/
 test-results/
+coverage/
