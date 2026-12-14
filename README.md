@@ -32,6 +32,8 @@ Open the Vite URL printed in the terminal (normally `http://localhost:5173`). Th
 
 To run browser tests, install Chromium once with `npx playwright install chromium`, then run `npm run test:e2e`. The tests start isolated host and remote servers on ports 15173 and 14174; the inventory browser test mocks the API. GitHub Actions also runs npm dependency auditing and GitHub CodeQL scanning. These checks do not replace testing against a real PostgreSQL server or a security review.
 
+The NestJS API's TypeScript Jest unit tests mock database queries and can be run with `npm run test:unit --workspace @showcase/api-fastify`. The API's `test` script runs these alongside its existing tests, including the PostgreSQL and Redis integration tests when their dedicated test URLs are set.
+
 The shell, form-designer remote, NestJS API, and Express API each have a separate path-filtered GitHub Actions validation workflow with lint, type-check, and unit tests. The NestJS workflow also runs its PostgreSQL integration test. The shared CI workflow retains browser tests, dependency auditing, and CodeQL. These workflows validate changes; deployment stages are not configured yet.
 
 ### Microfrontend boundary
@@ -52,12 +54,18 @@ For optional read-only Redis caching, start `docker compose up -d redis postgres
 
 Redis integration tests run when `TEST_REDIS_URL` points to a dedicated test instance; they delete the `showcase:inventory:v1` key. CI supplies an isolated Redis service.
 
+The settings page uses Microsoft Entra sign-in. Set `ENTRA_TENANT_ID`, `ENTRA_API_CLIENT_ID`, and `ENTRA_SPA_CLIENT_ID` in the API process, and the corresponding `VITE_ENTRA_*` variables in the frontend build. The SPA redirect URI must match the browser origin in its Entra registration. The API validates the signed access token, tenant, issuer, audience, delegated scope, calling SPA and `Settings.Admin` role before accepting changes. Public settings contain no secrets. Without complete Entra configuration, writes are disabled. The PostgreSQL-backed query timeout applies to the inventory TanStack Query requests; failed settings requests are shown rather than silently ignored.
+
+For local collaboration only, set `COLLABORATION_ORIGINS=http://localhost:5173` in the API process and `VITE_COLLABORATION_ENABLED=true` when building the form-designer remote. The shell's Vite proxy forwards WebSocket traffic to the API. `VITE_COLLABORATION_URL` can point the remote to a different API origin. Both variables are build-time settings for the remote, not the shell. The API stores one shared form in PostgreSQL; saving uses revisions to reject conflicting updates. Unsaved drafts are retained when another client changes the form; reloading discards them.
+
+Collaboration is **unauthenticated**: an origin allowlist is not authorization. Do not enable it on a public deployment. Its connection and request limits are process-local and use the direct peer address; broadcasts do not propagate across multiple API instances. Production deployment requires authenticated authorization, trusted proxy handling, distributed abuse protection and cross-instance messaging.
+
 ## Showcase map
 
 | Area | Demonstration |
 | --- | --- |
 | Portfolio | Resume profile, projects, experience, and skill map |
-| Form Designer | Federated remote with reorderable fields, validation and visibility rules, and live form preview; changes are local to the current session |
+| Form Designer | Federated remote with reorderable fields, validation and visibility rules, and live form preview; optional local-only collaboration |
 | Inventory | AG Grid backed by NestJS/Fastify REST; GraphQL query available at `/graphql` |
 | Architecture Lab | Microfrontend boundaries, React Router compatibility example, Express, cloud adapters, and database options |
 

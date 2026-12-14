@@ -1,0 +1,43 @@
+import { describe, expect, jest, test } from '@jest/globals'
+import pg from 'pg'
+import { InventoryService } from '../src/inventory-service.js'
+
+describe('InventoryService database operations', () => {
+  test('returns inventory from the database', async () => {
+    const pool = new pg.Pool()
+    const rows = [{ id: '1', name: 'Widget', category: 'Tests', stock: 3, status: 'Low stock' }]
+    const query = jest.spyOn(pool, 'query').mockResolvedValueOnce({ rows, rowCount: 1, command: 'SELECT', oid: 0, fields: [] })
+    const service = new InventoryService(pool, false, null)
+
+    await expect(service.list()).resolves.toEqual(rows)
+    expect(query).toHaveBeenCalledWith(expect.stringContaining('FROM inventory'), ['Low stock', 'Healthy'])
+    await pool.end()
+  })
+
+  test('rejects invalid and disabled writes without querying the database', async () => {
+    const pool = new pg.Pool()
+    const query = jest.spyOn(pool, 'query')
+    await expect(new InventoryService(pool, false, null).create({ name: 'Widget', category: 'Tests', stock: 1 })).rejects.toMatchObject({ status: 403 })
+    await expect(new InventoryService(pool, true, null).create({ name: '', category: 'Tests', stock: -1 })).rejects.toMatchObject({ status: 400 })
+    expect(query).not.toHaveBeenCalled()
+    await pool.end()
+  })
+
+  test('persists validated settings using a parameterized query', async () => {
+    const pool = new pg.Pool()
+    const query = jest.spyOn(pool, 'query').mockResolvedValueOnce({ rows: [], rowCount: 1, command: 'INSERT', oid: 0, fields: [] })
+    const service = new InventoryService(pool, false, null)
+    await expect(service.saveSettings({ queryTimeoutMs: 2000 })).resolves.toEqual({ queryTimeoutMs: 2000 })
+    expect(query).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO app_settings'), [2000])
+    await expect(service.saveSettings({ queryTimeoutMs: 1 })).rejects.toMatchObject({ status: 400 })
+    expect(query).toHaveBeenCalledTimes(1)
+    await pool.end()
+  })
+
+  test('propagates database failures', async () => {
+    const pool = new pg.Pool()
+    jest.spyOn(pool, 'query').mockRejectedValueOnce(new Error('database unavailable'))
+    await expect(new InventoryService(pool, false, null).list()).rejects.toThrow('database unavailable')
+    await pool.end()
+  })
+})

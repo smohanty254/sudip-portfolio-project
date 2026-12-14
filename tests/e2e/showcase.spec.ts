@@ -88,6 +88,7 @@ test('shows an explicit message if the remote is unavailable', async ({ page }) 
 })
 
 test('renders inventory rows returned by the API', async ({ page }) => {
+  await page.route('**/api/settings', (route) => route.fulfill({ json: { queryTimeoutMs: 10000 } }))
   await page.route('**/api/inventory/settings', (route) => route.fulfill({ json: { writesEnabled: false } }))
   await page.route('**/api/inventory', (route) => route.fulfill({
     json: [{ id: 1, name: 'Keyboard', category: 'Devices', stock: 3, status: 'Low stock' }],

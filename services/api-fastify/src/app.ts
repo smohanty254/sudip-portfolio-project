@@ -1,12 +1,13 @@
 import 'reflect-metadata'
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Inject, Injectable, Module, OnApplicationShutdown, OnModuleInit, Post } from '@nestjs/common'
+import { BeforeApplicationShutdown, Body, Controller, Get, Headers, Inject, Injectable, Module, Post, Put } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify'
 import mercurius from 'mercurius'
 import pg from 'pg'
 import { connectInventoryCache } from './inventory-cache.js'
-import type { InventoryCache } from './inventory-cache.js'
-import { parseInventory } from './inventory-validation.js'
+import { createAdminAuthorizer } from './admin-auth.js'
+import { InventoryService } from './inventory-service.js'
+import type { Server as SocketServer } from 'socket.io'
 
 const skills = [
   { area: 'Frontend', technologies: ['React', 'TypeScript', 'TanStack Router', 'Microfrontends', 'React Hook Form', 'AG Grid'] },
@@ -16,60 +17,21 @@ const skills = [
 ]
 
 @Injectable()
-class InventoryService implements OnModuleInit, OnApplicationShutdown {
-  constructor(
-    @Inject('DATABASE_POOL') private readonly pool: pg.Pool,
-    @Inject('INVENTORY_WRITES_ENABLED') readonly writesEnabled: boolean,
-    @Inject('INVENTORY_CACHE') private readonly cache: InventoryCache | null,
-  ) {}
+export class CollaborationLifecycle implements BeforeApplicationShutdown {
+  server?: SocketServer
 
-  async onModuleInit() {
-    await this.pool.query(`
-      CREATE TABLE IF NOT EXISTS inventory (
-        id BIGSERIAL PRIMARY KEY,
-        name VARCHAR(120) NOT NULL,
-        category VARCHAR(80) NOT NULL,
-        stock INTEGER NOT NULL CHECK (stock >= 0),
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `)
-  }
-
-  async onApplicationShutdown() {
-    if (this.cache) await this.cache.close()
-    await this.pool.end()
-  }
-
-  async list() {
-    if (this.cache) {
-      const cached = await this.cache.get()
-      if (cached !== null) return cached
-    }
-    const { rows } = await this.pool.query(
-      'SELECT id, name, category, stock, CASE WHEN stock < 10 THEN $1 ELSE $2 END AS status FROM inventory ORDER BY id',
-      ['Low stock', 'Healthy'],
-    )
-    if (this.cache) await this.cache.set(rows)
-    return rows
-  }
-
-  async create(body: unknown) {
-    if (!this.writesEnabled) throw new ForbiddenException('Inventory writes are disabled')
-    const item = parseInventory(body)
-    if (!item) throw new BadRequestException('Invalid name, category, or stock')
-    const { rows } = await this.pool.query(
-      `INSERT INTO inventory (name, category, stock) VALUES ($1, $2, $3)
-       RETURNING id, name, category, stock,
-       CASE WHEN stock < 10 THEN 'Low stock' ELSE 'Healthy' END AS status`,
-      [item.name, item.category, item.stock],
-    )
-    return rows[0]
+  beforeApplicationShutdown() {
+    this.server?.disconnectSockets(true)
+    this.server?.engine.close()
   }
 }
 
 @Controller('api')
 class ApiController {
-  constructor(@Inject(InventoryService) private readonly inventory: InventoryService) {}
+  constructor(
+    @Inject(InventoryService) private readonly inventory: InventoryService,
+    @Inject('ADMIN_AUTHORIZER') private readonly authorizeAdmin: ReturnType<typeof createAdminAuthorizer>,
+  ) {}
 
   @Get('health')
   health() {
@@ -95,6 +57,17 @@ class ApiController {
   createInventory(@Body() body: unknown) {
     return this.inventory.create(body)
   }
+
+  @Get('settings')
+  getSettings() {
+    return this.inventory.getSettings()
+  }
+
+  @Put('settings')
+  async updateSettings(@Headers('authorization') authorization: string | undefined, @Body() body: unknown) {
+    await this.authorizeAdmin(authorization)
+    return this.inventory.saveSettings(body)
+  }
 }
 
 export async function createApp(pool = new pg.Pool({
@@ -106,14 +79,23 @@ export async function createApp(pool = new pg.Pool({
   if (options.redisUrl && options.inventoryWritesEnabled) {
     throw new Error('Redis inventory caching requires inventory writes to be disabled')
   }
+  const tenantId = process.env.ENTRA_TENANT_ID
+  const apiClientId = process.env.ENTRA_API_CLIENT_ID
+  const spaClientId = process.env.ENTRA_SPA_CLIENT_ID
+  if ((tenantId || apiClientId || spaClientId) && !(tenantId && apiClientId && spaClientId)) {
+    throw new Error('All ENTRA_TENANT_ID, ENTRA_API_CLIENT_ID and ENTRA_SPA_CLIENT_ID values are required')
+  }
+  const authorizeAdmin = createAdminAuthorizer(tenantId && apiClientId && spaClientId ? { tenantId, apiClientId, spaClientId } : undefined)
   const cache = options.redisUrl ? await connectInventoryCache(options.redisUrl) : null
   @Module({
     controllers: [ApiController],
     providers: [
       InventoryService,
+      CollaborationLifecycle,
       { provide: 'DATABASE_POOL', useValue: pool },
       { provide: 'INVENTORY_WRITES_ENABLED', useValue: options.inventoryWritesEnabled },
       { provide: 'INVENTORY_CACHE', useValue: cache },
+      { provide: 'ADMIN_AUTHORIZER', useValue: authorizeAdmin },
     ],
   })
   class ConfiguredAppModule {}

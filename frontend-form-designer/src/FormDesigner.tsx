@@ -8,6 +8,7 @@ import { useForm } from 'react-hook-form'
 import { validateFieldLabel } from './field-validation'
 import { hasCircularVisibility, isFieldVisible, parseBounds } from './form-rules'
 import type { FieldDefinition, FieldType } from './form-rules'
+import { useCollaboration } from './use-collaboration'
 
 type FieldSettings = {
   label: string
@@ -49,7 +50,8 @@ export default function FormDesigner() {
   const [submitted, setSubmitted] = useState<Record<string, string> | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
   const [configurationError, setConfigurationError] = useState('')
-  const { register, handleSubmit, reset, watch, formState: { errors } } = useForm<FieldSettings>({ defaultValues: emptySettings })
+  const collaboration = useCollaboration(setFields)
+  const { register, handleSubmit, reset, watch, formState: { errors, isDirty: fieldDraftDirty } } = useForm<FieldSettings>({ defaultValues: emptySettings })
   const { register: registerPreview, handleSubmit: submitPreview, unregister, watch: watchPreview } = useForm<Record<string, string>>()
   const previewValues = watchPreview()
   const fieldType = watch('type')
@@ -90,6 +92,7 @@ export default function FormDesigner() {
       return
     }
     setFields(next)
+    collaboration.changed()
     reset(emptySettings)
     setEditing(null)
     setConfigurationError('')
@@ -113,6 +116,7 @@ export default function FormDesigner() {
     }
     unregister(id)
     setFields((current) => current.filter((field) => field.id !== id))
+    collaboration.changed()
     if (editing === id) { setEditing(null); reset(emptySettings) }
     setConfigurationError('')
     setSubmitted(null)
@@ -121,6 +125,7 @@ export default function FormDesigner() {
   function moveField(from: number, to: number) {
     if (from < 0 || to < 0 || from >= fields.length || to >= fields.length || from === to) return
     setFields((current) => arrayMove(current, from, to))
+    collaboration.changed()
     setSubmitted(null)
   }
 
@@ -134,10 +139,21 @@ export default function FormDesigner() {
   return (
     <div className="inner-page">
       <header className="page-intro"><div className="section-kicker">INTERACTIVE LAB / 01</div><h1>Forms, built from<br /><em>configuration.</em></h1><p>A separately built form designer using React Hook Form, typed field definitions, and a live preview.</p></header>
+      {collaboration.status !== 'local' && <div className="lab-note">
+        <span>SHARED FORM · {collaboration.status.toUpperCase()}</span>
+        <p>{collaboration.conflict ? 'The shared form changed. Your local edits are preserved; reload to discard them before saving.' : collaboration.dirty ? 'You have unsaved local edits.' : collaboration.status === 'ready' ? 'Your form matches the latest shared revision.' : 'The shared form is not synchronized.'}</p>
+        {fieldDraftDirty && <p>Save or cancel the field configuration before saving the shared form.</p>}
+        <button type="button" disabled={!collaboration.dirty || fieldDraftDirty || collaboration.saving || collaboration.conflict || collaboration.status !== 'ready'} onClick={() => collaboration.save(fields)}>Save shared form</button>
+        <button type="button" disabled={collaboration.saving} onClick={() => {
+          if (collaboration.status === 'ready') { setEditing(null); reset(emptySettings); setConfigurationError('') }
+          collaboration.reload()
+        }}>{collaboration.status === 'ready' ? 'Discard local edits and reload' : 'Retry shared form connection'}</button>
+        {collaboration.error && <p role="alert">{collaboration.error}</p>}
+      </div>}
       <div className="form-lab-grid">
         <section className="lab-panel">
           <div className="panel-heading"><div><span className="section-kicker">FIELD CONFIGURATION</span><h2>Design your form</h2></div><span className="panel-count">{fields.length} FIELDS</span></div>
-          <form className="designer-form" onSubmit={(event) => { void handleSubmit(saveField)(event) }}>
+          <form className="designer-form" onChange={() => { if (collaboration.status !== 'local') collaboration.changed() }} onSubmit={(event) => { void handleSubmit(saveField)(event) }}>
             <label>Field label<input {...register('label', { validate: validateFieldLabel })} aria-invalid={Boolean(errors.label)} aria-describedby={errors.label ? 'field-label-error' : undefined} placeholder="e.g. Department" />{errors.label && <span id="field-label-error" role="alert">{errors.label.message}</span>}</label>
             <label>Input type<select {...register('type')}><option value="text">Short text</option><option value="email">Email</option><option value="number">Number</option></select></label>
             <label className="check-label"><input type="checkbox" {...register('required')} /> Required field</label>
@@ -147,7 +163,7 @@ export default function FormDesigner() {
             {dependency && <label>Equals value<input {...register('equals')} /></label>}
             {configurationError && <span role="alert">{configurationError}</span>}
             <Button type="submit" variant="contained" disableElevation className="mui-button">{editing ? 'Save field' : 'Add field'} <span>＋</span></Button>
-            {editing && <button type="button" onClick={() => { setEditing(null); reset(emptySettings); setConfigurationError('') }}>Cancel editing</button>}
+            {(editing || fieldDraftDirty) && <button type="button" onClick={() => { setEditing(null); reset(emptySettings); setConfigurationError('') }}>Cancel editing</button>}
           </form>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
             <SortableContext items={fields.map((field) => field.id)} strategy={verticalListSortingStrategy}>

@@ -6,6 +6,9 @@ import { AllCommunityModule, ModuleRegistry, themeQuartz } from 'ag-grid-communi
 import type { ColDef } from 'ag-grid-community'
 import FormDesignerRemote from './FormDesignerRemote'
 import { parseInventorySettings } from './inventory-settings'
+import { fetchWithTimeout, useAppSettings } from './settings'
+import SettingsPage from './SettingsPage'
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Link,
   Outlet,
@@ -74,6 +77,7 @@ function AppShell() {
             <NavItem to="/forms" label="Form designer" icon="▤" current={pathname === '/forms'} />
             <NavItem to="/inventory" label="Inventory app" icon="▥" current={pathname === '/inventory'} />
             <NavItem to="/architecture" label="Architecture" icon="⌘" current={pathname === '/architecture'} />
+            <NavItem to="/settings" label="Settings" icon="⚙" current={pathname === '/settings'} />
           </nav>
           <div className="sidebar-bottom">
             <div className="availability"><span className="online-dot" /> Open to opportunities</div>
@@ -101,7 +105,7 @@ function AppShell() {
   )
 }
 
-function NavItem({ to, label, icon, current }: { to: '/' | '/projects' | '/forms' | '/inventory' | '/architecture'; label: string; icon: string; current: boolean }) {
+function NavItem({ to, label, icon, current }: { to: '/' | '/projects' | '/forms' | '/inventory' | '/architecture' | '/settings'; label: string; icon: string; current: boolean }) {
   return (
     <Link to={to} aria-label={label} aria-current={current ? 'page' : undefined} className={`nav-item${current ? ' active' : ''}`}>
       <span className="nav-icon" aria-hidden="true">{icon}</span><span>{label}</span>
@@ -111,7 +115,7 @@ function NavItem({ to, label, icon, current }: { to: '/' | '/projects' | '/forms
 }
 
 function pageTitle(pathname: string) {
-  return ({ '/': 'Overview', '/projects': 'Selected projects', '/forms': 'Form designer', '/inventory': 'Inventory app', '/architecture': 'Architecture lab' } as Record<string, string>)[pathname] ?? 'Overview'
+  return ({ '/': 'Overview', '/projects': 'Selected projects', '/forms': 'Form designer', '/inventory': 'Inventory app', '/architecture': 'Architecture lab', '/settings': 'Settings' } as Record<string, string>)[pathname] ?? 'Overview'
 }
 
 function OverviewPage() {
@@ -233,55 +237,49 @@ const inventoryColumns: ColDef<InventoryItem>[] = [
 ]
 
 function InventoryPage() {
-  const [items, setItems] = useState<InventoryItem[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [writesEnabled, setWritesEnabled] = useState<boolean | null>(null)
+  const [mutationError, setMutationError] = useState('')
+  const settings = useAppSettings()
+  const queryClient = useQueryClient()
   const [name, setName] = useState('')
   const [category, setCategory] = useState('')
   const [stock, setStock] = useState('10')
   const { compact } = useAppShell()
 
-  async function loadItems() {
-    setLoading(true)
-    setError('')
-    setWritesEnabled(null)
-    try {
+  const inventory = useQuery({
+    queryKey: ['inventory', settings.data?.queryTimeoutMs],
+    enabled: Boolean(settings.data),
+    retry: false,
+    queryFn: async ({ signal }) => {
+      if (!settings.data) throw new Error('Application settings unavailable')
       const [response, settingsResponse] = await Promise.all([
-        fetch('/api/inventory'),
-        fetch('/api/inventory/settings'),
+        fetchWithTimeout('/api/inventory', settings.data.queryTimeoutMs, signal),
+        fetchWithTimeout('/api/inventory/settings', settings.data.queryTimeoutMs, signal),
       ])
-      if (!response.ok) throw new Error(`Inventory request failed (${response.status})`)
-      if (!settingsResponse.ok) throw new Error(`Inventory settings request failed (${settingsResponse.status})`)
-      const data: InventoryItem[] = await response.json()
-      const settings = parseInventorySettings(await settingsResponse.json())
-      setItems(data)
-      setWritesEnabled(settings.writesEnabled)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load inventory.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => { void loadItems() }, [])
+      const items: InventoryItem[] = await response.json()
+      return { items, writesEnabled: parseInventorySettings(await settingsResponse.json()).writesEnabled }
+    },
+  })
+  const items = inventory.data?.items ?? []
+  const writesEnabled = inventory.data?.writesEnabled
+  const loading = settings.isPending || inventory.isLoading
+  const error = mutationError || settings.error?.message || inventory.error?.message || ''
 
   async function addItem(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setError('')
+    setMutationError('')
     try {
-      const response = await fetch('/api/inventory', {
+      if (!settings.data) throw new Error('Application settings unavailable')
+      await fetchWithTimeout('/api/inventory', settings.data.queryTimeoutMs, undefined, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, category, stock: Number(stock) }),
       })
-      if (!response.ok) throw new Error(`Could not add item (${response.status})`)
       setName('')
       setCategory('')
       setStock('10')
-      await loadItems()
+      await queryClient.invalidateQueries({ queryKey: ['inventory'] })
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not add inventory item.')
+      setMutationError(cause instanceof Error ? cause.message : 'Could not add inventory item.')
     }
   }
 
@@ -298,7 +296,7 @@ function InventoryPage() {
         <Button type="submit" variant="contained" disableElevation className="mui-button">Add item <span>＋</span></Button>
       </form> : writesEnabled === false ? <p>Inventory is read-only.</p> : null}
     </div>
-    {error && <div className="error-banner" role="alert"><strong>API error</strong><span>{error}. Start PostgreSQL and the Fastify API, then refresh.</span><button type="button" onClick={() => { void loadItems() }}>Retry</button></div>}
+    {error && <div className="error-banner" role="alert"><strong>API error</strong><span>{error}. Start PostgreSQL and the Fastify API, then refresh.</span><button type="button" onClick={() => { setMutationError(''); void settings.refetch(); if (settings.data) void inventory.refetch() }}>Retry</button></div>}
     <section className={`grid-panel${compact ? ' grid-compact' : ''}`}>
       <div className="grid-heading"><div><span className="section-kicker">LIVE DATA</span><h2>Inventory catalog</h2></div><span className="grid-records">{loading ? 'LOADING…' : `${items.length} RECORDS`}</span></div>
       {loading ? <div className="grid-loading">Connecting to the API…</div> : items.length === 0 && !error ? <div className="empty-state">{writesEnabled ? 'No inventory items yet. Add one above to create the first record.' : 'No inventory items available.'}</div> : <div className="inventory-grid"><AgGridReact rowData={items} columnDefs={inventoryColumns} theme={themeQuartz} domLayout="autoHeight" animateRows /></div>}
@@ -354,8 +352,10 @@ const projectsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/pro
 const formsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/forms', component: FormDesignerRemote })
 const inventoryRoute = createRoute({ getParentRoute: () => rootRoute, path: '/inventory', component: InventoryPage })
 const architectureRoute = createRoute({ getParentRoute: () => rootRoute, path: '/architecture', component: ArchitecturePage })
-const routeTree = rootRoute.addChildren([indexRoute, projectsRoute, formsRoute, inventoryRoute, architectureRoute])
+const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: SettingsPage })
+const routeTree = rootRoute.addChildren([indexRoute, projectsRoute, formsRoute, inventoryRoute, architectureRoute, settingsRoute])
 const router = createRouter({ routeTree })
+const queryClient = new QueryClient()
 
 declare module '@tanstack/react-router' {
   interface Register {
@@ -364,5 +364,5 @@ declare module '@tanstack/react-router' {
 }
 
 export default function App() {
-  return <RouterProvider router={router} />
+  return <QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>
 }

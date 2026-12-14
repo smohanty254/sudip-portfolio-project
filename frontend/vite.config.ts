@@ -21,6 +21,7 @@ export default defineConfig({
     proxy: {
       '/api': 'http://localhost:4000',
       '/graphql': 'http://localhost:4000',
+      '/socket.io': { target: 'ws://localhost:4000', ws: true },
       '/legacy-api': {
         target: 'http://localhost:4001',
         rewrite: (path) => path.replace(/^\/legacy-api/, ''),

@@ -1,0 +1,125 @@
+import { useEffect, useRef, useState } from 'react'
+import { io } from 'socket.io-client'
+import type { Socket } from 'socket.io-client'
+import type { FieldDefinition } from './form-rules'
+
+type Document = { revision: number; fields: FieldDefinition[] }
+type Reply = { ok: boolean; document?: Document; conflict?: boolean; error?: string }
+type Status = 'local' | 'connecting' | 'ready' | 'offline'
+
+export function useCollaboration(setFields: (fields: FieldDefinition[]) => void) {
+  const enabled = import.meta.env.VITE_COLLABORATION_ENABLED === 'true'
+  const [status, setStatus] = useState<Status>(enabled ? 'connecting' : 'local')
+  const [dirty, setDirty] = useState(false)
+  const [conflict, setConflict] = useState(false)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const socketRef = useRef<Socket | null>(null)
+  const latest = useRef<Document | null>(null)
+  const revision = useRef<number | null>(null)
+  const changes = useRef(0)
+  const dirtyRef = useRef(false)
+
+  function load(socket: Socket) {
+    setStatus('connecting')
+    socket.timeout(10000).emit('form:load', (timeout: Error | null, response: Reply) => {
+      if (socketRef.current !== socket || !socket.connected) return
+      if (timeout || !response?.ok || !response.document ||
+          !Number.isInteger(response.document.revision) || !Array.isArray(response.document.fields)) {
+        setStatus('offline')
+        setError(timeout ? 'Shared form request timed out.' : response?.error ?? 'Could not load shared form.')
+        return
+      }
+      const document = response.document
+      if (!latest.current || document.revision > latest.current.revision) latest.current = document
+      const current = latest.current
+      if (dirtyRef.current) {
+        if (revision.current !== current.revision) setConflict(true)
+      } else {
+        revision.current = current.revision
+        setFields(current.fields)
+        setConflict(false)
+      }
+      setStatus('ready')
+      setError('')
+    })
+  }
+
+  function changed() {
+    dirtyRef.current = true
+    changes.current++
+    setDirty(true)
+  }
+
+  useEffect(() => {
+    if (!enabled) return
+    const socket = io(import.meta.env.VITE_COLLABORATION_URL || window.location.origin, { transports: ['websocket'] })
+    socketRef.current = socket
+    function receive(document: Document) {
+      if (!document || !Number.isInteger(document.revision) || !Array.isArray(document.fields)) {
+        setError('Received an invalid shared form.')
+        return
+      }
+      if (latest.current && document.revision <= latest.current.revision) return
+      latest.current = document
+      if (dirtyRef.current) {
+        if (revision.current !== document.revision) setConflict(true)
+      } else {
+        revision.current = document.revision
+        setFields(document.fields)
+        setConflict(false)
+      }
+    }
+    socket.on('connect', () => load(socket))
+    socket.on('form:updated', receive)
+    socket.on('disconnect', () => { setStatus('offline'); setError('Collaboration disconnected; local edits are retained.') })
+    socket.on('connect_error', () => { setStatus('offline'); setError('Could not connect to collaboration service.') })
+    return () => { socket.disconnect(); socketRef.current = null }
+  }, [enabled, setFields])
+
+  function reload() {
+    if (status !== 'ready') {
+      if (socketRef.current?.connected) load(socketRef.current)
+      else setError('Reconnect before reloading the shared form.')
+      return
+    }
+    if (!latest.current) { setError('No shared form is available yet.'); return }
+    setFields(latest.current.fields)
+    revision.current = latest.current.revision
+    dirtyRef.current = false
+    setDirty(false)
+    setConflict(false)
+    setError('')
+  }
+
+  function save(fields: FieldDefinition[]) {
+    if (!socketRef.current?.connected || revision.current === null || conflict) {
+      setError('Connect and resolve any conflict before saving.')
+      return
+    }
+    setSaving(true)
+    setError('')
+    const atSave = changes.current
+    socketRef.current.timeout(10000).emit('form:save', { revision: revision.current, fields }, (timeout: Error | null, response: Reply) => {
+      setSaving(false)
+      if (timeout || !response?.ok || !response.document) {
+        if (response?.conflict || timeout) {
+          setConflict(true)
+          if (socketRef.current?.connected) load(socketRef.current)
+        }
+        setError(timeout ? 'Save timed out. Reload to check the current revision.' : response?.error ?? 'Could not save shared form.')
+        return
+      }
+      revision.current = response.document.revision
+      if (!latest.current || response.document.revision >= latest.current.revision) latest.current = response.document
+      const newer = latest.current.revision > response.document.revision
+      if (changes.current === atSave && !newer) {
+        dirtyRef.current = false
+        setDirty(false)
+        setConflict(false)
+      } else if (newer) setConflict(true)
+    })
+  }
+
+  return { status, dirty, conflict, error, saving, changed, save, reload }
+}
