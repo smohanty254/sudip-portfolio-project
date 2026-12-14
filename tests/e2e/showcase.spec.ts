@@ -99,3 +99,15 @@ test('renders inventory rows returned by the API', async ({ page }) => {
   await expect(page.getByText('Inventory is read-only.')).toBeVisible()
   await expect(page.getByRole('button', { name: /Add item/ })).toHaveCount(0)
 })
+
+test('asks the portfolio assistant and displays its sources', async ({ page }) => {
+  await page.route('**/api/chat', async (route) => {
+    expect(route.request().postDataJSON()).toEqual({ question: 'Tell me about forms' })
+    await route.fulfill({ json: { answer: 'Forms support conditional rules.', sources: ['Form designer'] } })
+  })
+  await page.goto('/')
+  await page.getByLabel('Your question').fill('Tell me about forms')
+  await page.getByRole('button', { name: 'Ask assistant' }).click()
+  await expect(page.getByRole('status')).toContainText('Forms support conditional rules.')
+  await expect(page.getByText('Sources: Form designer')).toBeVisible()
+})

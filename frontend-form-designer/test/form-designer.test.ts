@@ -3,15 +3,19 @@
  */
 import React from 'react'
 import { randomUUID } from 'node:crypto'
-import { expect, jest, test } from '@jest/globals'
+import { afterEach, expect, jest, test } from '@jest/globals'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 
-jest.unstable_mockModule('../src/use-collaboration', () => ({
-  useCollaboration: () => ({
-    status: 'local', dirty: false, conflict: false, error: '', saving: false, authReady: false,
-    changed: jest.fn(), connect: jest.fn(), save: jest.fn(), reload: jest.fn(),
-  }),
-}))
+const collaboration = {
+  status: 'local', dirty: false, conflict: false, error: '', saving: false, authReady: false,
+  changed: jest.fn(), connect: jest.fn(), save: jest.fn(), reload: jest.fn(),
+}
+jest.unstable_mockModule('../src/use-collaboration', () => ({ useCollaboration: () => collaboration }))
+
+afterEach(() => {
+  Object.assign(collaboration, { status: 'local', dirty: false, conflict: false, error: '', saving: false, authReady: false })
+  jest.clearAllMocks()
+})
 
 test('configures, reorders and removes a validated form field', async () => {
   const { default: FormDesigner } = await import('../src/FormDesigner')
@@ -31,6 +35,61 @@ test('configures, reorders and removes a validated form field', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move Department up' }))
     fireEvent.click(screen.getByRole('button', { name: 'Remove Department' }))
     expect(screen.queryByRole('textbox', { name: 'Department' })).toBeNull()
+  } finally {
+    cleanup()
+    if (uuid) Object.defineProperty(crypto, 'randomUUID', uuid)
+    else Reflect.deleteProperty(crypto, 'randomUUID')
+  }
+}, 15000)
+
+test('exposes collaboration status, prevents draft saves, and handles reloads', async () => {
+  const { default: FormDesigner } = await import('../src/FormDesigner')
+  Object.assign(collaboration, { status: 'ready', dirty: true, authReady: true })
+  try {
+    const view = render(React.createElement(FormDesigner))
+    expect(screen.getByText('You have unsaved local edits.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Save shared form' }))
+    expect(collaboration.save).toHaveBeenCalledTimes(1)
+    fireEvent.change(screen.getByLabelText('Field label'), { target: { value: 'Draft' } })
+    expect(screen.getByText('Save or cancel the field configuration before saving the shared form.')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Save shared form' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Discard local edits and reload' }))
+    expect(collaboration.reload).toHaveBeenCalledTimes(1)
+    expect((screen.getByLabelText('Field label') as HTMLInputElement).value).toBe('')
+    Object.assign(collaboration, { conflict: true, error: 'Conflict detected' })
+    view.rerender(React.createElement(FormDesigner))
+    expect(screen.getByText(/Your local edits are preserved/)).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe('Conflict detected')
+    Object.assign(collaboration, { status: 'offline', dirty: false, conflict: false, error: '' })
+    view.rerender(React.createElement(FormDesigner))
+    expect(screen.getByText('The shared form is not synchronized.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in to collaborate' }))
+    expect(collaboration.connect).toHaveBeenCalledTimes(1)
+  } finally {
+    cleanup()
+  }
+}, 15000)
+
+test('applies numeric bounds and shows the empty preview', async () => {
+  const { default: FormDesigner } = await import('../src/FormDesigner')
+  const uuid = Object.getOwnPropertyDescriptor(crypto, 'randomUUID')
+  Object.defineProperty(crypto, 'randomUUID', { configurable: true, value: randomUUID })
+  try {
+    render(React.createElement(FormDesigner))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Full name' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Work email' }))
+    expect(screen.getByText('Add a field to start building your form.')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Field label'), { target: { value: 'Quantity' } })
+    fireEvent.change(screen.getByLabelText('Input type'), { target: { value: 'number' } })
+    fireEvent.change(screen.getByLabelText('Minimum value'), { target: { value: '1' } })
+    fireEvent.change(screen.getByLabelText('Maximum value'), { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('button', { name: /Add field/ }))
+    const input = await screen.findByRole('spinbutton', { name: 'Quantity' })
+    expect(input.getAttribute('min')).toBe('1')
+    expect(input.getAttribute('max')).toBe('5')
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Quantity' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Quantity' }))
+    expect(screen.getByRole('button', { name: /Add field/ })).toBeTruthy()
   } finally {
     cleanup()
     if (uuid) Object.defineProperty(crypto, 'randomUUID', uuid)

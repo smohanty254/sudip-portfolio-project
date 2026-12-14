@@ -8,6 +8,8 @@ import { connectInventoryCache } from './inventory-cache.js'
 import { createAdminAuthorizer } from './admin-auth.js'
 import { InventoryService } from './inventory-service.js'
 import { ApiController, skills } from './api-controller.js'
+import { ChatController } from './chat-controller.js'
+import { PortfolioChat } from './portfolio-chat.js'
 import type { Server as SocketServer } from 'socket.io'
 
 @Injectable()
@@ -38,9 +40,10 @@ export async function createApp(pool = new pg.Pool({
   const authorizeAdmin = createAdminAuthorizer(tenantId && apiClientId && spaClientId ? { tenantId, apiClientId, spaClientId } : undefined)
   const cache = options.redisUrl ? await connectInventoryCache(options.redisUrl) : null
   @Module({
-    controllers: [ApiController],
+    controllers: [ApiController, ChatController],
     providers: [
       InventoryService,
+      PortfolioChat,
       CollaborationLifecycle,
       { provide: 'DATABASE_POOL', useValue: pool },
       { provide: 'INVENTORY_WRITES_ENABLED', useValue: options.inventoryWritesEnabled },

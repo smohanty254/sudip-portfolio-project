@@ -18,6 +18,11 @@
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 360px; min-height: 100vh; }
 button, input, select { font: inherit; }
+textarea { font: inherit; }
+.portfolio-chat form { display: grid; gap: 10px; max-width: 700px; }
+.portfolio-chat textarea { min-height: 90px; padding: 12px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; resize: vertical; }
+.portfolio-chat button { justify-self: start; padding: 10px 16px; border: 0; border-radius: 6px; color: #102015; background: var(--green); cursor: pointer; }
+.portfolio-chat button:disabled { opacity: .6; cursor: wait; }
 button, a { -webkit-tap-highlight-color: transparent; }
 a { color: inherit; }
 ::selection { color: #111925; background: var(--green); }

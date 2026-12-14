@@ -1,0 +1,50 @@
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { fetchWithTimeout } from './settings'
+
+type Answer = { answer: string; sources: string[] }
+
+export default function PortfolioChat() {
+  const [question, setQuestion] = useState('')
+  const [answer, setAnswer] = useState<Answer | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!question.trim()) return
+    setBusy(true)
+    setError('')
+    setAnswer(null)
+    try {
+      const response = await fetchWithTimeout('/api/chat', 20000, undefined, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question }),
+      })
+      const value: unknown = await response.json()
+      if (!value || typeof value !== 'object' || !('answer' in value) || typeof value.answer !== 'string' ||
+          !('sources' in value) || !Array.isArray(value.sources) || !value.sources.every((source: unknown) => typeof source === 'string')) {
+        throw new Error('The assistant returned an invalid response.')
+      }
+      setAnswer({ answer: value.answer, sources: value.sources })
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The assistant is unavailable.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <section className="lab-panel portfolio-chat" aria-labelledby="portfolio-chat-title">
+    <span className="section-kicker">PORTFOLIO ASSISTANT</span>
+    <h2 id="portfolio-chat-title">Ask about this portfolio</h2>
+    <p>Ask about forms, inventory, architecture, technologies, or testing. Gemini summarizes matching public portfolio topics; your question is not sent to the model provider. AI answers can be inaccurate. Do not enter sensitive information.</p>
+    <form onSubmit={(event) => { void submit(event) }}>
+      <label htmlFor="portfolio-question">Your question</label>
+      <textarea id="portfolio-question" maxLength={500} required value={question} onChange={(event) => setQuestion(event.target.value)} />
+      <button type="submit" disabled={busy}>{busy ? 'Thinking…' : 'Ask assistant'}</button>
+    </form>
+    {error && <p role="alert">{error}</p>}
+    {answer && <div role="status"><p>{answer.answer}</p>{answer.sources.length > 0 && <small>Sources: {answer.sources.join(', ')}</small>}</div>}
+  </section>
+}

@@ -8,6 +8,7 @@ import FormDesignerRemote from './FormDesignerRemote'
 import { parseInventorySettings } from './inventory-settings'
 import { fetchWithTimeout, useAppSettings } from './settings'
 import SettingsPage from './SettingsPage'
+import PortfolioChat from './PortfolioChat'
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Link,
@@ -190,6 +191,7 @@ function OverviewPage() {
           ))}
         </div>
       </section>
+      <section className="content-section"><PortfolioChat /></section>
     </>
   )
 }

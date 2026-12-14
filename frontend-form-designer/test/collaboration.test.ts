@@ -11,6 +11,7 @@ type Callback = (error: Error | null, response: Reply) => void
 const initial: Document = { revision: 1, fields: [{ id: 'name', label: 'Name', type: 'text', required: true }] }
 let current = initial
 let saveCallback: Callback | undefined
+let loadReply: Reply | undefined
 const handlers = new Map<string, (document?: Document) => void>()
 const socket = {
   connected: false,
@@ -21,7 +22,7 @@ const socket = {
   timeout() {
     return {
       emit(event: string, payload: unknown, callback?: Callback) {
-        if (event === 'form:load') (payload as Callback)(null, { ok: true, document: current })
+        if (event === 'form:load') (payload as Callback)(null, loadReply ?? { ok: true, document: current })
         else saveCallback = callback
       },
     }
@@ -45,6 +46,7 @@ afterEach(() => {
   socket.connected = false
   current = initial
   saveCallback = undefined
+  loadReply = undefined
 })
 
 test('preserves local edits when another editor changes the shared form', async () => {
@@ -141,4 +143,19 @@ test('preserves local edits when a save times out', async () => {
   expect(result.current.dirty).toBe(true)
   expect(result.current.conflict).toBe(true)
   expect(setFields).toHaveBeenCalledTimes(1)
+}, 15000)
+
+test('reports load failures and allows retrying while connected', async () => {
+  const { useCollaboration } = await import('../src/use-collaboration')
+  const setFields = jest.fn<(fields: FieldDefinition[]) => void>()
+  loadReply = { ok: false, error: 'Shared form unavailable' }
+  const { result } = renderHook(() => useCollaboration(setFields))
+  await waitFor(() => expect(result.current.authReady).toBe(true))
+  await act(async () => { await result.current.connect() })
+  expect(result.current.status).toBe('offline')
+  expect(result.current.error).toBe('Shared form unavailable')
+  loadReply = undefined
+  act(() => result.current.reload())
+  expect(result.current.status).toBe('ready')
+  expect(setFields).toHaveBeenCalledWith(initial.fields)
 }, 15000)

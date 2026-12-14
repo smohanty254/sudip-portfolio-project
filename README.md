@@ -34,7 +34,15 @@ To run browser tests, install Chromium once with `npx playwright install chromiu
 
 Frontend and backend unit tests use Jest with TypeScript; the shell also uses React Testing Library. The NestJS API's Jest unit tests mock database queries and can be run with `npm run test:unit --workspace @showcase/api-fastify`. The API's `test` script also runs TypeScript integration tests, including PostgreSQL and Redis tests when their dedicated test URLs are set.
 
-The shell, form-designer remote, NestJS API, and Express API each have a separate path-filtered GitHub Actions validation workflow with lint, type-check, tests, and an 80% Jest coverage threshold for statements, branches, functions, and lines. The shell, form designer, and NestJS API currently fall below this threshold, so their coverage checks fail until further tests are added. The NestJS workflow also runs its PostgreSQL integration test. The shared CI workflow retains browser tests, dependency auditing, and CodeQL. These workflows validate changes; deployment stages are not configured yet.
+The shell, form-designer remote, NestJS API, and Express API each have a separate path-filtered GitHub Actions validation workflow with lint, type-check, tests, and an 80% Jest coverage threshold for statements, branches, functions, and lines. The NestJS workflow also runs its PostgreSQL integration test. The shared CI workflow runs browser tests, dependency auditing, CodeQL, and an offline, redacted Gitleaks Git-history scan. These workflows validate changes; deployment stages are not configured yet.
+
+### Portfolio assistant
+
+The overview page includes an optional Gemini-powered assistant. Set `GEMINI_API_KEY` in the API process, not in frontend variables or source control. The default model is `gemini-3.5-flash-lite`; `GEMINI_MODEL` can select another model available to the account. Verify the provider's current free-tier eligibility, quotas, terms, and billing settings before enabling it.
+
+The assistant matches question keywords against a small curated set of public project descriptions and asks the model to summarize up to three matching topics. The original visitor question is not sent to Gemini; only the selected prewritten descriptions are sent. It does not retrieve the source repository, perform semantic search, retain chat history, or answer specific questions outside those descriptions. Gemini may use content sent on its free tier to improve its products. The key stays on the server. Avoid entering sensitive information even though the question is not forwarded to the model provider.
+
+The API limits model calls to five per minute and 50 per day **per process**; restarts reset these limits and multiple instances do not share them. This is not sufficient abuse or cost protection for a public deployment. Without a key, matching questions return an explicit configuration error. Provider failures are reported rather than silently replaced with generated answers.
 
 ### Microfrontend boundary
 

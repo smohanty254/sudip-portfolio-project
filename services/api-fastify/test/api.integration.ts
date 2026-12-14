@@ -58,6 +58,7 @@ test('inventory is read-only by default', async () => {
       method: 'POST', url: '/api/inventory',
       payload: { name: 'Keyboard', category: 'Devices', stock: 3 },
     })
+
     assert.equal(response.statusCode, 403)
     assert.equal(response.json().message, 'Inventory writes are disabled')
   } finally {
@@ -65,4 +66,13 @@ test('inventory is read-only by default', async () => {
     else process.env.INVENTORY_WRITES_ENABLED = originalSetting
     await readOnlyApp?.close()
   }
+})
+
+test('portfolio assistant validates requests and handles unmatched topics without a provider call', async () => {
+  const invalid = await http.inject({ method: 'POST', url: '/api/chat', payload: { question: '' } })
+  assert.equal(invalid.statusCode, 400)
+  const response = await http.inject({ method: 'POST', url: '/api/chat', payload: { question: 'weather' } })
+  assert.equal(response.statusCode, 201)
+  assert.deepEqual(response.json().sources, [])
+  assert.match(response.json().answer, /could not find a matching portfolio topic/i)
 })

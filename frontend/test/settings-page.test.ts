@@ -5,11 +5,13 @@ import React from 'react'
 import { expect, jest, test } from '@jest/globals'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { InteractionRequiredAuthError } from '@azure/msal-browser'
 
 const auth = {
   initialize: async () => {},
   getAllAccounts: () => [{ username: 'admin' }],
   acquireTokenSilent: async () => ({ accessToken: 'test-token' }),
+  acquireTokenPopup: async () => ({ accessToken: 'popup-token' }),
 }
 jest.unstable_mockModule('../src/auth-config', () => ({ msal: auth, scope: 'api://test/access_as_user' }))
 
@@ -33,15 +35,29 @@ test('saves settings using an access token and displays authorization failures',
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(React.createElement(QueryClientProvider, { client }, React.createElement(SettingsPage)))
     const input = await screen.findByLabelText('API query timeout (ms)')
-    fireEvent.change(input, { target: { value: '2200' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in and save' }))
     expect(await screen.findByText('Settings saved.')).toBeTruthy()
-    const request = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
+    const unchanged = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(unchanged?.[1]?.body).toBe(JSON.stringify({ queryTimeoutMs: 3000 }))
+    fireEvent.change(input, { target: { value: '2200' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in and save' }))
+    await screen.findByText('Settings saved.')
+    const request = fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT').at(-1)
     expect(request?.[1]?.headers).toEqual({ 'Content-Type': 'application/json', Authorization: 'Bearer test-token' })
     deny = true
     fireEvent.change(input, { target: { value: '4000' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in and save' }))
     expect((await screen.findByRole('alert')).textContent).toContain('Request failed (403)')
+    deny = false
+    const silent = jest.spyOn(auth, 'acquireTokenSilent').mockRejectedValueOnce(new InteractionRequiredAuthError('interaction_required', 'test-correlation'))
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in and save' }))
+      expect(await screen.findByText('Settings saved.')).toBeTruthy()
+      const lastRequest = fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT').at(-1)
+      expect(lastRequest?.[1]?.headers).toEqual({ 'Content-Type': 'application/json', Authorization: 'Bearer popup-token' })
+    } finally {
+      silent.mockRestore()
+    }
   } finally {
     cleanup()
     globalThis.fetch = originalFetch

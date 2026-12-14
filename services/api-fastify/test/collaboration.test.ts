@@ -62,6 +62,14 @@ test('rejects unauthorized clients and saves valid forms using revision checks',
       revision: 1, fields: [{ ...field, min: 5, max: 2 }],
     })
     expect(limits.error).toBe('Invalid form document')
+    const negativeLength = await second.timeout(2000).emitWithAck('form:save', {
+      revision: 1, fields: [{ ...field, min: -1 }],
+    })
+    expect(negativeLength.error).toBe('Invalid form document')
+    const missingDependency = await second.timeout(2000).emitWithAck('form:save', {
+      revision: 1, fields: [{ ...field, visibleWhen: { fieldId: 'missing', equals: 'yes' } }],
+    })
+    expect(missingDependency.error).toBe('Invalid form document')
     const log = jest.spyOn(console, 'error').mockImplementation(() => {})
     try {
       const failure = await first.timeout(2000).emitWithAck('form:load')
