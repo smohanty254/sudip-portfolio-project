@@ -36,6 +36,8 @@ Frontend and backend unit tests use Jest with TypeScript; the shell also uses Re
 
 The shell, form-designer remote, NestJS API, and Express API each have a separate path-filtered GitHub Actions validation workflow with lint, type-check, tests, and an 80% Jest coverage threshold for statements, branches, functions, and lines. The NestJS workflow also runs its PostgreSQL integration test. The shared CI workflow runs browser tests, dependency auditing, CodeQL, and an offline, redacted Gitleaks Git-history scan. These workflows validate changes; deployment stages are not configured yet.
 
+Dependabot is configured to propose weekly npm workspace and GitHub Actions updates; npm minor and patch version updates are grouped. Dependabot alerts and security updates must also be enabled in GitHub repository settings to receive vulnerability-fix pull requests separately. Review these pull requests and their CI results before merging; updates are not merged automatically. Dependabot security updates address dependencies, not SAST findings.
+
 ### Portfolio assistant
 
 The overview page includes an optional Gemini-powered assistant. Set `GEMINI_API_KEY` in the API process, not in frontend variables or source control. The default model is `gemini-3.5-flash-lite`; `GEMINI_MODEL` can select another model available to the account. Verify the provider's current free-tier eligibility, quotas, terms, and billing settings before enabling it.

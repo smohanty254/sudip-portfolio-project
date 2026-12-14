@@ -12,6 +12,9 @@ test('serves the health and legacy summary endpoints', async () => {
     const base = `http://127.0.0.1:${address.port}`
     const health = await fetch(`${base}/health`)
     assert.equal(health.status, 200)
+    assert.equal(health.headers.get('x-content-type-options'), 'nosniff')
+    assert.equal(health.headers.get('x-frame-options'), 'SAMEORIGIN')
+    assert.equal(health.headers.get('x-powered-by'), null)
     expect(await health.json()).toEqual({ status: 'ok', service: 'express-compatibility-api' })
     const summary = await fetch(`${base}/api/legacy/summary`)
     assert.equal(summary.status, 200)
