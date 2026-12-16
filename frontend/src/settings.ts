@@ -12,7 +12,8 @@ export function parseAppSettings(input: unknown): AppSettings {
 }
 
 export function apiUrl(path: string): string {
-  const baseUrl = import.meta.env.VITE_API_BASE_URL?.trim()
+  const env = (import.meta as ImportMeta & { env?: { VITE_API_BASE_URL?: string } }).env
+  const baseUrl = env?.VITE_API_BASE_URL?.trim()
   return baseUrl ? `${baseUrl.replace(/\/$/, '')}${path}` : path
 }
 

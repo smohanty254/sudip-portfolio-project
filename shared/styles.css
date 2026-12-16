@@ -1,0 +1,491 @@
+:root {
+  --shell-bg: #08111c;
+  --surface: #102033;
+  --surface-raised: #14263a;
+  --surface-soft: #0d1928;
+  --line: rgba(169, 198, 224, 0.16);
+  --line-strong: rgba(169, 198, 224, 0.28);
+  --text: #edf5fb;
+  --text-soft: #b9c8d6;
+  --muted: #91a4b7;
+  --accent: #8de7a8;
+  --accent-strong: #9af5b4;
+  --accent-soft: rgba(141, 231, 168, 0.12);
+  --cyan: #67c9d8;
+  --warning: #ffc875;
+  --danger: #ff8e91;
+}
+
+html {
+  color-scheme: dark;
+  background: var(--shell-bg);
+}
+
+body {
+  background:
+    radial-gradient(circle at 82% 8%, rgba(54, 125, 139, 0.09), transparent 28rem),
+    linear-gradient(145deg, #07101a 0%, var(--shell-bg) 58%, #0b1522 100%);
+}
+
+body,
+button,
+input,
+select,
+textarea {
+  color: var(--text);
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid rgba(141, 231, 168, 0.28);
+  outline-offset: 2px;
+}
+
+.app-shell,
+.inner-page,
+.form-lab-grid,
+.lab-panel,
+.grid-panel,
+.stack-panel,
+.cloud-panel,
+.architecture-flow,
+.portfolio-chat {
+  isolation: isolate;
+}
+
+.sidebar {
+  background: rgba(7, 16, 26, 0.96);
+  box-shadow: 16px 0 50px rgba(0, 0, 0, 0.12);
+}
+
+.topbar {
+  background: rgba(8, 17, 28, 0.92);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+}
+
+.page-content,
+.inner-page {
+  color: var(--text-soft);
+}
+
+.hero-panel {
+  border-color: rgba(141, 231, 168, 0.14);
+  background:
+    radial-gradient(circle at 82% 42%, rgba(103, 201, 216, 0.15), transparent 19rem),
+    linear-gradient(125deg, #101e2d 0%, #0d1927 62%, #102237 100%);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.18);
+}
+
+.hero-copy h1,
+.page-intro h1,
+.section-heading h2,
+.panel-heading h2,
+.grid-heading h2,
+.stack-panel h2,
+.cloud-panel h2 {
+  color: var(--text);
+  text-wrap: balance;
+}
+
+.hero-copy h1 em,
+.page-intro h1 em {
+  color: var(--accent-strong);
+}
+
+.hero-copy > p,
+.intro-detail,
+.page-intro > p,
+.project-card > p,
+.stack-panel > p,
+.cloud-panel p,
+.experience-row p {
+  color: var(--text-soft);
+}
+
+.button-primary,
+.portfolio-chat button,
+.mui-button.MuiButton-root {
+  background: var(--accent);
+  color: #092017;
+  box-shadow: 0 8px 24px rgba(141, 231, 168, 0.12);
+}
+
+.button-primary:hover,
+.portfolio-chat button:not(:disabled):hover,
+.mui-button.MuiButton-root:hover {
+  background: var(--accent-strong);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px rgba(141, 231, 168, 0.18);
+}
+
+.button-secondary,
+.nav-item,
+.icon-button,
+.designer-form input,
+.designer-form select,
+.preview-form input,
+.add-item-form input,
+.portfolio-chat textarea {
+  border-color: var(--line);
+}
+
+.button-secondary:hover,
+.nav-item:hover,
+.icon-button:hover {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.nav-item.active {
+  color: var(--accent-strong);
+  background: linear-gradient(90deg, var(--accent-soft), rgba(141, 231, 168, 0.02));
+}
+
+.stat-card,
+.project-card,
+.skill-group,
+.lab-panel,
+.grid-panel,
+.stack-panel,
+.cloud-panel,
+.architecture-flow,
+.inventory-metrics > div,
+.flow-steps > div,
+.cloud-cards > div,
+.router-demo,
+.pipeline-row {
+  background: linear-gradient(145deg, rgba(20, 38, 58, 0.96), rgba(13, 25, 40, 0.96));
+  border-color: var(--line);
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.10);
+}
+
+.project-card:hover,
+.lab-panel:hover,
+.grid-panel:hover,
+.stack-panel:hover,
+.cloud-panel:hover {
+  border-color: rgba(141, 231, 168, 0.28);
+}
+
+.project-card h3,
+.stat-card > strong,
+.field-row strong,
+.inventory-grid .ag-cell,
+.experience-row h3,
+.tech-list li,
+.cloud-cards strong {
+  color: var(--text);
+}
+
+.designer-form input:focus,
+.designer-form select:focus,
+.preview-form input:focus,
+.add-item-form input:focus,
+.portfolio-chat textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  background: #0d1a29;
+}
+
+.field-row,
+.project-card,
+.skill-group,
+.lab-panel,
+.grid-panel,
+.stat-card,
+.portfolio-chat,
+.inventory-metrics > div {
+  min-width: 0;
+}
+
+.field-row {
+  min-height: 52px;
+  margin: 4px 0;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.018);
+}
+
+.field-row button {
+  min-width: 34px;
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--text-soft);
+}
+
+.field-row button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+
+.portfolio-chat {
+  overflow: hidden;
+}
+
+.portfolio-chat h2 {
+  color: var(--text);
+}
+
+.portfolio-chat textarea {
+  width: 100%;
+  min-height: 112px;
+  background: var(--surface-soft);
+}
+
+.portfolio-chat button {
+  min-height: 42px;
+  font-weight: 700;
+}
+
+.status-pip.online,
+.live-badge i,
+.online-dot {
+  background: var(--accent);
+  box-shadow: 0 0 14px rgba(141, 231, 168, 0.42);
+}
+
+/* Shared MUI-compatible visual layer */
+.MuiTypography-root,
+.MuiButton-root,
+.MuiInputBase-root,
+.MuiChip-root {
+  letter-spacing: 0 !important;
+}
+
+.lab-panel,
+.grid-panel,
+.stack-panel,
+.cloud-panel,
+.project-card,
+.skill-group,
+.stat-card,
+.architecture-flow,
+.portfolio-chat {
+  border-width: 1px;
+}
+
+.designer-form label,
+.preview-form label,
+.portfolio-chat label {
+  color: var(--text-soft);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.designer-form input,
+.designer-form select,
+.preview-form input,
+.add-item-form input,
+.portfolio-chat textarea {
+  min-height: 42px;
+  color: var(--text);
+}
+
+.field-row {
+  border-radius: 8px;
+}
+
+.field-row button {
+  min-width: 36px;
+  min-height: 36px;
+}
+
+.portfolio-chat {
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(circle at 92% 12%, rgba(103, 201, 216, 0.08), transparent 18rem),
+    linear-gradient(145deg, rgba(20, 38, 58, 0.98), rgba(13, 25, 40, 0.98));
+}
+
+.portfolio-chat [role='status'] {
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.error-banner,
+.portfolio-chat [role='alert'] {
+  color: #ffc0c2;
+}
+
+@media (max-width: 1100px) {
+  .sidebar {
+    width: 220px;
+  }
+
+  .workspace {
+    width: calc(100% - 220px);
+    margin-left: 220px;
+  }
+
+  .page-content,
+  .topbar {
+    padding-inline: 28px;
+  }
+
+  .hero-panel {
+    grid-template-columns: 1.25fr 0.75fr;
+  }
+
+  .skill-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .app-shell {
+    display: block;
+  }
+
+  .sidebar {
+    position: static;
+    width: 100%;
+    min-height: auto;
+    padding: 14px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .brand {
+    padding-bottom: 14px;
+  }
+
+  .side-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sidebar-label,
+  .sidebar-bottom,
+  .topbar-location {
+    display: none;
+  }
+
+  .workspace,
+  .is-compact .workspace {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .topbar {
+    height: 58px;
+    padding-inline: 16px;
+  }
+
+  .page-content,
+  .is-compact .page-content {
+    padding: 20px 16px;
+  }
+
+  .hero-panel,
+  .form-lab-grid,
+  .architecture-grid,
+  .cloud-panel,
+  .intro-grid,
+  .project-grid,
+  .skill-groups,
+  .stats-row {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-copy {
+    padding: 28px 24px 20px;
+  }
+
+  .hero-art {
+    min-height: 220px;
+  }
+
+  .stats-row {
+    gap: 8px;
+  }
+
+  .designer-form,
+  .inventory-toolbar,
+  .flow-steps {
+    grid-template-columns: 1fr;
+  }
+
+  .flow-steps > b {
+    display: none;
+  }
+
+  .add-item-form {
+    justify-content: stretch;
+  }
+
+  .add-item-form input {
+    max-width: none;
+  }
+
+  .experience-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.status-pip.offline {
+  background: var(--danger);
+}
+
+.inventory-status.healthy i {
+  background: var(--accent);
+}
+
+.error-banner {
+  color: #ffd0d1;
+  border-color: rgba(255, 142, 145, 0.38);
+  background: rgba(255, 142, 145, 0.08);
+}
+
+.submission-result {
+  border-color: rgba(141, 231, 168, 0.28);
+  background: rgba(141, 231, 168, 0.07);
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    background: rgba(7, 16, 26, 0.98);
+  }
+
+  .hero-panel {
+    border-radius: 10px;
+  }
+
+  .hero-copy h1,
+  .page-intro h1 {
+    line-height: 1.08;
+  }
+
+  .hero-actions,
+  .inventory-toolbar,
+  .add-item-form,
+  .field-row,
+  .pipeline-row {
+    width: 100%;
+  }
+
+  .field-row {
+    flex-wrap: wrap;
+  }
+
+  .field-row > div {
+    flex: 1 1 calc(100% - 96px);
+  }
+
+  .portfolio-chat textarea {
+    min-height: 100px;
+  }
+}
