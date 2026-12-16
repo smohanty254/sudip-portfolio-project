@@ -9,7 +9,7 @@
       "value": "cae-sudipfullstack-dev-af6f"
     },
     "containerImage": {
-      "value": "mcr.microsoft.com/k8se/quickstart:latest"
+      "value": "ghcr.io/smohanty254/sudip-portfolio-api:latest"
     },
     "sessionId": {
       "value": "af6fc8c0-ccd7-4cce-957f-cfb1debdc0d4"
