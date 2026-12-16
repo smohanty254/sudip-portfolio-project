@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/coverage
+**/.git
+**/.github
+**/.azure
+**/.copilot-azure
+**/.vscode
+**/.env
+**/.env.*
+!**/.env.example
+playwright-report
+test-results
+infra.bak
