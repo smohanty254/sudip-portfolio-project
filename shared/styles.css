@@ -321,6 +321,254 @@ textarea:focus-visible {
   color: #ffc0c2;
 }
 
+.inner-page {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 28px;
+}
+
+.page-intro {
+  max-width: 760px;
+  margin-bottom: 24px;
+}
+
+.page-intro h1 {
+  margin: 12px 0;
+  color: var(--text);
+  font-size: clamp(38px, 5vw, 64px);
+  line-height: 1.05;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.page-intro h1 em {
+  color: var(--accent);
+  font-style: normal;
+}
+
+.page-intro > p {
+  max-width: 720px;
+  color: var(--text-soft);
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+.section-kicker {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.form-lab-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 0.85fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.lab-panel,
+.grid-panel {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: linear-gradient(145deg, rgba(20, 38, 58, 0.98), rgba(13, 25, 40, 0.98));
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.12);
+  padding: 18px;
+}
+
+.panel-heading,
+.grid-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.panel-heading h2,
+.grid-heading h2 {
+  margin: 5px 0 0;
+  color: var(--text);
+  font-size: 20px;
+  letter-spacing: 0;
+}
+
+.panel-count,
+.grid-records,
+.live-badge {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.designer-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.designer-form label,
+.preview-form label {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.designer-form label [aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.designer-form label [role='alert'] {
+  color: #ffc0c2;
+  font-size: 11px;
+}
+
+.designer-form .check-label {
+  flex-direction: row;
+  align-items: center;
+  align-self: end;
+  min-height: 42px;
+}
+
+.designer-form input,
+.designer-form select,
+.preview-form input {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  color: var(--text);
+  padding: 9px 11px;
+  font: inherit;
+}
+
+.designer-form select,
+.designer-form input[type='checkbox'] {
+  color-scheme: dark;
+}
+
+.designer-form input[type='checkbox'] {
+  width: 18px;
+  min-height: 18px;
+  accent-color: var(--accent);
+}
+
+.designer-form .mui-button {
+  align-self: end;
+}
+
+.field-list {
+  display: grid;
+  margin-top: 8px;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 36px 38px minmax(0, 1fr) repeat(4, 36px);
+  align-items: center;
+  gap: 7px;
+  min-height: 58px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(169, 198, 224, 0.10);
+}
+
+.field-row > div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.field-row strong {
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field-row small,
+.field-index {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.field-row button {
+  min-width: 36px;
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.field-row button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.preview-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.required-star {
+  color: #ff9e9e;
+}
+
+.submission-result {
+  margin-top: 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--accent-soft);
+  padding: 12px;
+}
+
+.submission-result pre {
+  overflow: auto;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+
+.lab-note {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 14px;
+  margin: 14px 0;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent-soft);
+  padding: 12px 14px;
+}
+
+.lab-note > p {
+  margin: 0;
+  color: var(--text-soft);
+}
+
+.lab-note button {
+  justify-self: start;
+  min-height: 36px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: var(--text);
+  padding: 8px 12px;
+}
+
 @media (max-width: 1100px) {
   .sidebar {
     width: 220px;
