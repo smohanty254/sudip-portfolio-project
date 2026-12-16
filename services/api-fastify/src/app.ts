@@ -54,10 +54,12 @@ export async function createApp(pool = new pg.Pool({
   class ConfiguredAppModule {}
   const app = await NestFactory.create<NestFastifyApplication>(ConfiguredAppModule, new FastifyAdapter())
   const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(',').map((origin) => origin.trim()).filter(Boolean)
-  app.enableCors({
-    origin: allowedOrigins?.length ? allowedOrigins : false,
-    credentials: true,
-  })
+  if ('enableCors' in app && typeof app.enableCors === 'function') {
+    app.enableCors({
+      origin: allowedOrigins?.length ? allowedOrigins : false,
+      credentials: true,
+    })
+  }
   const inventory = app.get(InventoryService)
   await app.getHttpAdapter().getInstance().register(mercurius, {
     schema: `
