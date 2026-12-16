@@ -42,6 +42,7 @@ jobs:
       - name: Build frontend and federated form designer
         env:
           FORM_DESIGNER_REMOTE_URL: /form-designer/remoteEntry.js
+          VITE_API_BASE_URL: https://ca-sudipfullstack-dev-af6f04.salmonpebble-d630746f.eastus2.azurecontainerapps.io
         run: |
           npm run build --workspace @showcase/form-designer
           npm run build --workspace @showcase/frontend

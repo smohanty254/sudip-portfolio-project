@@ -123,7 +123,7 @@ function OverviewPage() {
   const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>('checking')
   useEffect(() => {
     const controller = new AbortController()
-    fetch('/api/health', { signal: controller.signal })
+    fetchWithTimeout('/api/health', 10000, controller.signal)
       .then((response) => {
         if (!response.ok) throw new Error(`API returned ${response.status}`)
         return response.json()

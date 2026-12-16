@@ -11,9 +11,14 @@ export function parseAppSettings(input: unknown): AppSettings {
   return { queryTimeoutMs: timeout }
 }
 
+export function apiUrl(path: string): string {
+  const baseUrl = import.meta.env.VITE_API_BASE_URL?.trim()
+  return baseUrl ? `${baseUrl.replace(/\/$/, '')}${path}` : path
+}
+
 export async function fetchWithTimeout(url: string, timeoutMs: number, signal?: AbortSignal, init?: RequestInit) {
   const timeout = AbortSignal.timeout(timeoutMs)
-  const response = await fetch(url, { ...init, signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
+  const response = await fetch(apiUrl(url), { ...init, signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
   if (!response.ok) throw new Error(`Request failed (${response.status})`)
   return response
 }

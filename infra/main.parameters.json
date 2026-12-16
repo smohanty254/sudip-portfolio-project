@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "location": {
+      "value": "eastus2"
+    },
+    "containerEnvironmentName": {
+      "value": "cae-sudipfullstack-dev-af6f"
+    },
+    "containerImage": {
+      "value": "mcr.microsoft.com/k8se/quickstart:latest"
+    },
+    "sessionId": {
+      "value": "af6fc8c0-ccd7-4cce-957f-cfb1debdc0d4"
+    },
+    "deployedBy": {
+      "value": "Sudip Mohanty"
+    }
+  }
+}

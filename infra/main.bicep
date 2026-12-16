@@ -1,44 +1,95 @@
 targetScope = 'resourceGroup'
 
-@description('Name of the Static Web App. Must be unique within the resource group.')
-param staticWebAppName string = 'sudip-portfolio-web'
+@description('Azure region.')
+param location string = 'eastus2'
 
-@description('Azure region for Static Web Apps deployment.')
-@allowed([
-  'East US 2'
-  'West US 2'
-  'Central US'
-  'West Europe'
-  'East Asia'
-])
-param location string = 'East US 2'
+@description('Existing Container Apps environment name.')
+param containerEnvironmentName string = 'cae-sudipfullstack-dev-af6f'
 
-@description('App Onboard session ID used for deployment tracking.')
+@description('Container image used for the API.')
+param containerImage string = 'mcr.microsoft.com/k8se/quickstart:latest'
+
+@description('App Onboard session ID.')
 param sessionId string = 'af6fc8c0-ccd7-4cce-957f-cfb1debdc0d4'
 
-@description('Identity shown on the deployed-by resource tag.')
+@description('Identity shown on resource tags.')
 param deployedBy string = 'Sudip Mohanty'
 
-resource staticWebApp 'Microsoft.Web/staticSites@2024-04-01' = {
-  name: staticWebAppName
+var tags = {
+  app: 'sudip-fullstack-showcase'
+  environment: 'production'
+  'deployed-by': deployedBy
+  'session-id': sessionId
+  'managed-by': 'bicep'
+  'app-onboard-skill': 'true'
+}
+
+resource managedIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' = {
+  name: 'id-sudipfullstack-dev-af6f04'
   location: location
-  sku: {
-    name: 'Free'
-    tier: 'Free'
-  }
-  tags: {
-    app: 'sudip-fullstack-showcase'
-    environment: 'production'
-    'deployed-by': deployedBy
-    'session-id': sessionId
-    'managed-by': 'bicep'
+  tags: tags
+}
+
+resource existingContainerEnvironment 'Microsoft.App/managedEnvironments@2025-01-01' existing = {
+  name: containerEnvironmentName
+}
+
+resource containerApp 'Microsoft.App/containerApps@2025-01-01' = {
+  name: 'ca-sudipfullstack-dev-af6f04'
+  location: location
+  tags: tags
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: {
+      '${managedIdentity.id}': {}
+    }
   }
   properties: {
-    stagingEnvironmentPolicy: 'Enabled'
-    allowConfigFileUpdates: true
+    managedEnvironmentId: existingContainerEnvironment.id
+    configuration: {
+      activeRevisionsMode: 'Single'
+      ingress: {
+        external: true
+        targetPort: 4000
+        transport: 'auto'
+      }
+    }
+    template: {
+      containers: [
+        {
+          name: 'api-fastify'
+          image: containerImage
+          resources: {
+            cpu: json('0.25')
+            memory: '0.5Gi'
+          }
+          env: [
+            { name: 'HOST', value: '0.0.0.0' }
+            { name: 'PORT', value: '4000' }
+            { name: 'INVENTORY_WRITES_ENABLED', value: 'false' }
+            { name: 'ALLOWED_ORIGINS', value: 'https://gray-pond-02974550f.8.azurestaticapps.net' }
+          ]
+          probes: [
+            {
+              type: 'Liveness'
+              httpGet: {
+                path: '/api/health'
+                port: 4000
+              }
+              periodSeconds: 30
+              timeoutSeconds: 5
+            }
+          ]
+        }
+      ]
+      scale: {
+        minReplicas: 0
+        maxReplicas: 1
+      }
+    }
   }
 }
 
-output staticWebAppName string = staticWebApp.name
-output staticWebAppResourceId string = staticWebApp.id
-output defaultHostname string = staticWebApp.properties.defaultHostname
+output containerAppName string = containerApp.name
+output containerAppFqdn string = containerApp.properties.configuration.ingress.fqdn
+output managedIdentityId string = managedIdentity.id
