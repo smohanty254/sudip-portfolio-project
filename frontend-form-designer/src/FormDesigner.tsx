@@ -51,8 +51,17 @@ export default function FormDesigner() {
   const [editing, setEditing] = useState<string | null>(null)
   const [configurationError, setConfigurationError] = useState('')
   const collaboration = useCollaboration(setFields)
-  const { register, handleSubmit, reset, watch, formState: { errors, isDirty: fieldDraftDirty } } = useForm<FieldSettings>({ defaultValues: emptySettings })
-  const { register: registerPreview, handleSubmit: submitPreview, unregister, watch: watchPreview } = useForm<Record<string, string>>()
+  const { register, handleSubmit, reset, watch, formState: { errors, isDirty: fieldDraftDirty } } = useForm<FieldSettings>({
+    defaultValues: emptySettings,
+    mode: 'onBlur',
+    reValidateMode: 'onChange',
+  })
+  const { register: registerPreview, handleSubmit: submitPreview, unregister: unregisterPreview, watch: watchPreview, trigger: triggerPreview, reset: resetPreview, setValue: setPreviewValue, getValues: getPreviewValues, formState: previewFormState } = useForm<Record<string, string>>({
+    defaultValues: {},
+    mode: 'onBlur',
+    reValidateMode: 'onChange',
+    shouldUnregister: true,
+  })
   const previewValues = watchPreview()
   const fieldType = watch('type')
   const dependency = watch('dependency')
@@ -114,7 +123,7 @@ export default function FormDesigner() {
       setConfigurationError('Remove or change dependent visibility rules before deleting this field.')
       return
     }
-    unregister(id)
+    unregisterPreview(id)
     setFields((current) => current.filter((field) => field.id !== id))
     collaboration.changed()
     if (editing === id) { setEditing(null); reset(emptySettings) }
@@ -137,7 +146,8 @@ export default function FormDesigner() {
   const visibleFields = fields.filter((field) => isFieldVisible(field, fields, previewValues))
 
   return (
-    <div className="inner-page">
+    <main id="form-designer-main" className="inner-page">
+      <a className="skip-link" href="#form-designer-controls">Skip to form designer controls</a>
       <header className="page-intro"><div className="section-kicker">INTERACTIVE LAB / 01</div><h1>Forms, built from<br /><em>configuration.</em></h1><p>A separately built form designer using React Hook Form, typed field definitions, and a live preview.</p></header>
       {collaboration.status !== 'local' && <div className="lab-note">
         <span>SHARED FORM · {collaboration.status.toUpperCase()}</span>
@@ -154,7 +164,9 @@ export default function FormDesigner() {
       <div className="form-lab-grid">
         <section className="lab-panel">
           <div className="panel-heading"><div><span className="section-kicker">FIELD CONFIGURATION</span><h2>Design your form</h2></div><span className="panel-count">{fields.length} FIELDS</span></div>
-          <form className="designer-form" onChange={() => { if (collaboration.status !== 'local') collaboration.changed() }} onSubmit={(event) => { void handleSubmit(saveField)(event) }}>
+          <form id="form-designer-controls" className="designer-form" noValidate onChange={() => { if (collaboration.status !== 'local') collaboration.changed() }} onSubmit={(event) => { void handleSubmit(saveField)(event) }}>
+            <fieldset>
+              <legend className="sr-only">Field settings</legend>
             <label>Field label<input {...register('label', { validate: validateFieldLabel })} aria-invalid={Boolean(errors.label)} aria-describedby={errors.label ? 'field-label-error' : undefined} placeholder="e.g. Department" />{errors.label && <span id="field-label-error" role="alert">{errors.label.message}</span>}</label>
             <label>Input type<select {...register('type')}><option value="text">Short text</option><option value="email">Email</option><option value="number">Number</option></select></label>
             <label className="check-label"><input type="checkbox" {...register('required')} /> Required field</label>
@@ -163,6 +175,7 @@ export default function FormDesigner() {
             <label>Show when field<select {...register('dependency')}><option value="">Always visible</option>{fields.filter((field) => field.id !== editing).map((field) => <option value={field.id} key={field.id}>{field.label}</option>)}</select></label>
             {dependency && <label>Equals value<input {...register('equals')} /></label>}
             {configurationError && <span role="alert">{configurationError}</span>}
+            </fieldset>
             <Button type="submit" variant="contained" disableElevation className="mui-button">{editing ? 'Save field' : 'Add field'} <span>＋</span></Button>
             {(editing || fieldDraftDirty) && <button type="button" onClick={() => { setEditing(null); reset(emptySettings); setConfigurationError('') }}>Cancel editing</button>}
           </form>
@@ -174,14 +187,53 @@ export default function FormDesigner() {
         </section>
         <section className="lab-panel preview-panel">
           <div className="panel-heading"><div><span className="section-kicker">LIVE PREVIEW</span><h2>Try it out</h2></div><span className="live-badge"><i /> LIVE</span></div>
-          {fields.length === 0 ? <div className="empty-state">Add a field to start building your form.</div> : <form className="preview-form" onSubmit={(event) => { void submitPreview((values) => setSubmitted(Object.fromEntries(visibleFields.map((field) => [field.id, values[field.id] ?? '']))))(event) }}>
-            {visibleFields.map((field) => <label key={field.id}>{field.label}{field.required && <span className="required-star"> *</span>}<input type={field.type} required={field.required} min={field.type === 'number' ? field.min : undefined} max={field.type === 'number' ? field.max : undefined} step={field.type === 'number' ? 'any' : undefined} minLength={field.type !== 'number' ? field.min : undefined} maxLength={field.type !== 'number' ? field.max : undefined} {...registerPreview(field.id)} placeholder={`Enter ${field.label.toLowerCase()}`} /></label>)}
-            <Button type="submit" variant="contained" disableElevation className="mui-button">Submit preview <span>↗</span></Button>
+          {fields.length === 0 ? <div className="empty-state" role="status">Add a field to start building your form.</div> : <form className="preview-form" noValidate onSubmit={(event) => { void submitPreview((values) => {
+            setSubmitted(Object.fromEntries(visibleFields.map((field) => [field.id, values[field.id] ?? ''])))
+          })(event) }}>
+            <fieldset>
+              <legend className="sr-only">Preview fields</legend>
+              {visibleFields.map((field) => {
+                const errorId = `preview-${field.id}-error`
+                const previewError = previewFormState.errors[field.id]?.message
+                return <label key={field.id} htmlFor={`preview-${field.id}`}>
+                  {field.label}{field.required && <span className="required-star" aria-hidden="true"> *</span>}
+                  <span className="sr-only">{field.required ? ' required' : ''}</span>
+                  <input
+                    id={`preview-${field.id}`}
+                    type={field.type}
+                    required={field.required}
+                    min={field.type === 'number' ? field.min : undefined}
+                    max={field.type === 'number' ? field.max : undefined}
+                    step={field.type === 'number' ? 'any' : undefined}
+                    minLength={field.type !== 'number' ? field.min : undefined}
+                    maxLength={field.type !== 'number' ? field.max : undefined}
+                    aria-invalid={Boolean(previewError)}
+                    aria-describedby={previewError ? errorId : undefined}
+                    {...registerPreview(field.id, {
+                      required: field.required ? `${field.label} is required.` : false,
+                      minLength: field.type !== 'number' && field.min !== undefined ? { value: field.min, message: `Use at least ${field.min} characters.` } : undefined,
+                      maxLength: field.type !== 'number' && field.max !== undefined ? { value: field.max, message: `Use no more than ${field.max} characters.` } : undefined,
+                      min: field.type === 'number' && field.min !== undefined ? { value: field.min, message: `Enter ${field.min} or more.` } : undefined,
+                      max: field.type === 'number' && field.max !== undefined ? { value: field.max, message: `Enter ${field.max} or less.` } : undefined,
+                      pattern: field.type === 'email' ? { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: 'Enter a valid email address.' } : undefined,
+                    })}
+                    onInput={(event) => setPreviewValue(field.id, event.currentTarget.value, { shouldValidate: previewFormState.isSubmitted, shouldDirty: true, shouldTouch: true })}
+                    placeholder={`Enter ${field.label.toLowerCase()}`}
+                  />
+                  {previewError && <span id={errorId} className="field-error" role="alert">{String(previewError)}</span>}
+                </label>
+              })}
+            </fieldset>
+            <div className="preview-actions">
+              <Button type="submit" variant="contained" disableElevation className="mui-button" disabled={previewFormState.isSubmitting}>Submit preview <span>↗</span></Button>
+              <Button type="button" variant="outlined" disableElevation className="mui-button" disabled={!previewFormState.isDirty} onClick={() => resetPreview()}>Reset</Button>
+              <Button type="button" variant="text" disableElevation className="mui-button" onClick={() => { void triggerPreview(); void getPreviewValues() }}>Validate</Button>
+            </div>
           </form>}
-          {submitted && <div className="submission-result" role="status"><span>FORM SUBMITTED</span><pre>{JSON.stringify(submitted, null, 2)}</pre></div>}
+          {submitted && <div className="submission-result" role="status" aria-live="polite" aria-atomic="true"><span>FORM SUBMITTED</span><pre>{JSON.stringify(submitted, null, 2)}</pre></div>}
         </section>
       </div>
       <div className="lab-note"><span>BUILD NOTE</span><p>The form designer is loaded from a separately built remote. Its mount contract keeps its React root independent from the TanStack Router shell.</p></div>
-    </div>
+    </main>
   )
 }

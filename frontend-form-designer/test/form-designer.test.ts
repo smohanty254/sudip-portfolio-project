@@ -70,6 +70,24 @@ test('exposes collaboration status, prevents draft saves, and handles reloads', 
   }
 }, 15000)
 
+test('validates required and email preview fields and resets their values', async () => {
+  const { default: FormDesigner } = await import('../src/FormDesigner')
+  try {
+    render(React.createElement(FormDesigner))
+    fireEvent.click(screen.getByRole('button', { name: /Submit preview/ }))
+    expect(await screen.findByText('Full name is required.')).toBeTruthy()
+    expect(screen.getByText('Work email is required.')).toBeTruthy()
+    fireEvent.change(screen.getByRole('textbox', { name: /^Full name/ }), { target: { value: 'Alice' } })
+    fireEvent.change(screen.getByRole('textbox', { name: /^Work email/ }), { target: { value: 'not-an-email' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Validate' }))
+    expect(await screen.findByText('Enter a valid email address.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect((screen.getByRole('textbox', { name: /^Full name/ }) as HTMLInputElement).value).toBe('')
+  } finally {
+    cleanup()
+  }
+}, 15000)
+
 test('applies numeric bounds and shows the empty preview', async () => {
   const { default: FormDesigner } = await import('../src/FormDesigner')
   const uuid = Object.getOwnPropertyDescriptor(crypto, 'randomUUID')
@@ -123,7 +141,7 @@ test('enforces visibility dependencies and submits the visible preview', async (
     fireEvent.click(screen.getByRole('button', { name: /Save field/ }))
     await screen.findByRole('button', { name: /Add field/ })
     fireEvent.click(screen.getByRole('button', { name: 'Remove Work email' }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'Full name *' }), { target: { value: 'Alice' } })
+    fireEvent.change(screen.getByRole('textbox', { name: /^Full name/ }), { target: { value: 'Alice' } })
     fireEvent.click(screen.getByRole('button', { name: /Submit preview/ }))
     expect((await screen.findByText(/"name": "Alice"/)).textContent).toContain('"name": "Alice"')
   } finally {
