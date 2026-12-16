@@ -37,8 +37,8 @@ export default function PortfolioChat() {
 
   return <section className="lab-panel portfolio-chat" aria-labelledby="portfolio-chat-title">
     <span className="section-kicker">PORTFOLIO ASSISTANT</span>
-    <h2 id="portfolio-chat-title">Ask about this portfolio</h2>
-    <p>Ask about forms, inventory, architecture, technologies, or testing. Gemini summarizes matching public portfolio topics; your question is not sent to the model provider. AI answers can be inaccurate. Do not enter sensitive information.</p>
+    <h2 id="portfolio-chat-title">Ask about Sudip and this portfolio</h2>
+    <p>Ask about his career, experience, skills, projects, architecture, location, or contact details. Gemini summarizes matched public facts when configured; otherwise the assistant returns a verified fact-based response. Do not enter sensitive information.</p>
     <form onSubmit={(event) => { void submit(event) }}>
       <label htmlFor="portfolio-question">Your question</label>
       <textarea id="portfolio-question" maxLength={500} required value={question} onChange={(event) => setQuestion(event.target.value)} />

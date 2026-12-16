@@ -14,7 +14,7 @@ afterEach(() => {
   else process.env.GEMINI_MODEL = originalModel
 })
 
-test('retrieves relevant public facts without forwarding the visitor question', async () => {
+test('retrieves relevant public facts and forwards the visitor question when Gemini is configured', async () => {
   process.env.GEMINI_API_KEY = 'test-key'
   delete process.env.GEMINI_MODEL
   const request = jest.fn<typeof fetch>().mockResolvedValue({
@@ -30,8 +30,8 @@ test('retrieves relevant public facts without forwarding the visitor question', 
   expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent')
   expect(options?.headers).toEqual({ 'Content-Type': 'application/json', 'x-goog-api-key': 'test-key' })
   expect(options?.body).toContain('conditional visibility')
-  expect(options?.body).not.toContain('secret-example')
-  expect(options?.body).not.toContain('Does the form designer work?')
+  expect(options?.body).toContain('secret-example')
+  expect(options?.body).toContain('Does the form designer work?')
 })
 
 test('validates input and does not call the provider for unmatched questions', async () => {
@@ -44,10 +44,10 @@ test('validates input and does not call the provider for unmatched questions', a
   expect(request).not.toHaveBeenCalled()
 })
 
-test('reports missing configuration, provider failures and invalid output', async () => {
+test('uses profile facts as fallback and reports provider failures and invalid output', async () => {
   delete process.env.GEMINI_API_KEY
   const chat = new PortfolioChat()
-  await expect(chat.ask({ question: 'inventory' })).rejects.toMatchObject({ status: 503 })
+  await expect(chat.ask({ question: 'Tell me about Sudip and his career' })).resolves.toMatchObject({ sources: expect.arrayContaining(['About Sudip', 'Career']) })
   process.env.GEMINI_API_KEY = 'test-key'
   process.env.GEMINI_MODEL = '../invalid'
   await expect(chat.ask({ question: 'inventory' })).rejects.toMatchObject({ status: 503 })
