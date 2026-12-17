@@ -38,7 +38,7 @@
     "jest": "^29.7.0",
     "jest-environment-jsdom": "^29.7.0",
     "ts-jest": "^29.4.0",
-    "typescript": "~5.9.3",
+    "typescript": "~7.0.2",
     "oxlint": "^1.94.0"
   }
 }
