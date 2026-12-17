@@ -46,6 +46,14 @@ The assistant matches question keywords against a curated set of public profile 
 
 The API limits model calls to five per minute and 50 per day **per process**; restarts reset these limits and multiple instances do not share them. This is not sufficient abuse or cost protection for a public deployment. Without a key, matching questions return an explicit configuration error. Provider failures are reported rather than silently replaced with generated answers.
 
+### Form database
+
+Created forms are stored in PostgreSQL tables `form_definitions` and `form_submissions`. Set `DATABASE_URL` to a PostgreSQL connection URL for local or hosted database use. The migration is at `services/api-fastify/migrations/001_form_catalog.sql`.
+
+The inventory page loads the active server-backed form and submits form values to `/api/forms/submissions`. If PostgreSQL is unavailable, the API returns an explicit 503 and the form designer retains an offline browser catalog.
+
+A free PostgreSQL provider can be added as an external managed database. Managed identity/Entra-only PostgreSQL should be configured separately from the public Free-tier application plan; do not commit database credentials or connection strings.
+
 ### Microfrontend boundary
 
 The TanStack Router shell owns navigation and loads `form_designer/mount` at `/forms`. The remote is built and versioned separately, exposes a `mount(element)` function, and returns a cleanup function; React is isolated in each root. The shell supplies the current shared visual styles. Other pages are still shell components, not independent microfrontends. The remote URL is fixed at **host build time** via `FORM_DESIGNER_REMOTE_URL` and defaults to `http://localhost:4174/remoteEntry.js`. For any hosted deployment, build the host with an HTTPS remote URL, serve the remote assets with CORS allowing the host origin, and configure SPA route fallback and the API proxy. No deployment configuration is provided yet.
