@@ -233,6 +233,19 @@ jobs:
       name: ${{ inputs.app_name }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        if: ${{ inputs.deploy_target == 'static-web-app' }}
+        with:
+          node-version: 22
+          cache: npm
+      - name: Build frontend and form-designer artifacts
+        if: ${{ inputs.deploy_target == 'static-web-app' }}
+        run: |
+          npm ci
+          npm run build --workspace @showcase/form-designer
+          npm run build --workspace @showcase/frontend
+          mkdir -p frontend/dist/form-designer
+          cp -R frontend-form-designer/dist/. frontend/dist/form-designer/
       - name: Deploy frontend shell
         if: ${{ inputs.deploy_target == 'static-web-app' }}
         uses: Azure/static-web-apps-deploy@v1
