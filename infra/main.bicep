@@ -149,6 +149,7 @@ resource containerApp 'Microsoft.App/containerApps@2025-01-01' = {
             { name: 'ALLOWED_ORIGINS', value: 'https://gray-pond-02974550f.8.azurestaticapps.net' }
             { name: 'DATABASE_URL', value: databaseUrl }
             { name: 'COSMOS_ENDPOINT', value: cosmosAccount.properties.documentEndpoint }
+            { name: 'AZURE_CLIENT_ID', value: managedIdentity.properties.clientId }
           ]
           probes: [
             {

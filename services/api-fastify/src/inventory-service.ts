@@ -33,6 +33,7 @@ export class InventoryService implements OnModuleInit, OnApplicationShutdown {
     `)
       this.databaseAvailable = true
     } catch (error) {
+      this.databaseAvailable = false
       console.warn('Database unavailable; inventory and settings endpoints will be disabled.', error instanceof Error ? error.message : error)
     }
   }
@@ -43,7 +44,7 @@ export class InventoryService implements OnModuleInit, OnApplicationShutdown {
   }
 
   async list() {
-    if (this.databaseAvailable === false) throw new ServiceUnavailableException('Database unavailable')
+    if (this.databaseAvailable === false) return []
     if (this.cache) {
       const cached = await this.cache.get()
       if (cached !== null) return cached
@@ -71,7 +72,7 @@ export class InventoryService implements OnModuleInit, OnApplicationShutdown {
   }
 
   async getSettings() {
-    if (this.databaseAvailable === false) throw new ServiceUnavailableException('Database unavailable')
+    if (this.databaseAvailable === false) return defaultSettings
     const { rows } = await this.pool.query('SELECT query_timeout_ms FROM app_settings WHERE id = TRUE')
     return rows.length ? { queryTimeoutMs: rows[0].query_timeout_ms } : defaultSettings
   }

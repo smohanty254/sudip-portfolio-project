@@ -34,7 +34,10 @@ export class FormService implements OnModuleInit, OnApplicationShutdown {
     const cosmosEndpoint = process.env.COSMOS_ENDPOINT
     if (cosmosEndpoint) {
       try {
-        this.cosmosClient = new CosmosClient({ endpoint: cosmosEndpoint, aadCredentials: new DefaultAzureCredential() })
+        this.cosmosClient = new CosmosClient({
+          endpoint: cosmosEndpoint,
+          aadCredentials: new DefaultAzureCredential({ managedIdentityClientId: process.env.AZURE_CLIENT_ID }),
+        })
         const database = await this.cosmosClient.databases.createIfNotExists({ id: 'portfolio' })
         const forms = await database.database.containers.createIfNotExists({ id: 'forms', partitionKey: { paths: ['/formId'] } })
         const submissions = await database.database.containers.createIfNotExists({ id: 'form_submissions', partitionKey: { paths: ['/formId'] } })
