@@ -1,0 +1,274 @@
+name: Application pipeline
+
+on:
+  workflow_call:
+    inputs:
+      app_name:
+        required: true
+        type: string
+      workspace:
+        required: true
+        type: string
+      build_command:
+        required: true
+        type: string
+      deploy_target:
+        required: true
+        type: string
+      app_path:
+        required: true
+        type: string
+    secrets:
+      AZURE_CREDENTIALS:
+        required: false
+      AZURE_STATIC_WEB_APPS_API_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+  packages: write
+  security-events: write
+
+concurrency:
+  group: ${{ inputs.app_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: Install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+  validation:
+    name: Validation / ${{ matrix.check }}
+    needs: install
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        check: [lint, typecheck, unit-test]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run app validation
+        run: |
+          case '${{ matrix.check }}' in
+            lint) npm run lint --workspace '${{ inputs.workspace }}' ;;
+            typecheck) npm run typecheck --workspace '${{ inputs.workspace }}' ;;
+            unit-test)
+              if [ '${{ inputs.app_name }}' = 'fastify-api' ]; then
+                npm run test:unit --workspace '${{ inputs.workspace }}'
+              else
+                npm run test --workspace '${{ inputs.workspace }}'
+              fi
+              ;;
+          esac
+
+  sast:
+    name: SAST / CodeQL
+    needs: install
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+      - uses: github/codeql-action/analyze@v3
+      - name: Semgrep SAST
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/src" \
+            -w /src \
+            returntocorp/semgrep:latest \
+            semgrep --config p/javascript --config p/security-audit --error --metrics=off /src
+
+  sonar:
+    name: Scan / Sonar
+    needs: validation
+    if: ${{ vars.SONAR_ENABLED == 'true' && vars.SONAR_HOST_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run coverage
+        continue-on-error: true
+      - run: npx --yes sonar-scanner -Dsonar.host.url=${{ vars.SONAR_HOST_URL }} -Dsonar.token=${{ secrets.SONAR_TOKEN }} -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+
+  synopsys:
+    name: Scan / Synopsys Black Duck
+    needs: build
+    if: ${{ vars.SYNOPSYS_ENABLED == 'true' && vars.SYNOPSYS_BLACK_DUCK_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          docker run --rm --network none \
+            -e BLACKDUCK_URL='${{ vars.SYNOPSYS_BLACK_DUCK_URL }}' \
+            -e BLACKDUCK_API_TOKEN='${{ secrets.SYNOPSYS_BLACK_DUCK_TOKEN }}' \
+            -e DETECT_PROJECT_NAME='${{ vars.BLACK_DUCK_PROJECT_NAME || github.event.repository.name }}' \
+            -v "$GITHUB_WORKSPACE:/source" \
+            sig-repo.synopsys.com/synopsys-detect:latest \
+            --detect.project.name='${{ vars.BLACK_DUCK_PROJECT_NAME || github.event.repository.name }}' \
+            --detect.source.path=/source
+
+  build:
+    name: Build
+    needs: [validation, sast]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: ${{ inputs.build_command }}
+      - name: Assemble frontend artifacts
+        if: ${{ inputs.deploy_target == 'static-web-app' || inputs.deploy_target == 'static-assets' }}
+        run: |
+          if [ '${{ inputs.deploy_target }}' = 'static-web-app' ]; then
+            npm run build --workspace @showcase/form-designer
+            npm run build --workspace @showcase/frontend
+            mkdir -p frontend/dist/form-designer
+            cp -R frontend-form-designer/dist/. frontend/dist/form-designer/
+          else
+            mkdir -p dist-deploy
+            cp -R frontend-form-designer/dist/. dist-deploy/
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.app_name }}-build
+          path: |
+            frontend/dist
+            frontend-form-designer/dist
+            dist-deploy
+            ${{ inputs.app_path }}/dist
+          if-no-files-found: warn
+          retention-days: 14
+
+  image-build:
+    name: Image build
+    needs: [build, sonar, synopsys]
+    if: ${{ inputs.deploy_target == 'container-app' || inputs.deploy_target == 'express-container' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Resolve Dockerfile
+        id: dockerfile
+        run: |
+          if [ '${{ inputs.deploy_target }}' = 'container-app' ]; then
+            echo 'path=services/api-fastify/Dockerfile' >> "$GITHUB_OUTPUT"
+            echo 'image=sudip-portfolio-api' >> "$GITHUB_OUTPUT"
+          else
+            echo 'path=services/api-express/Dockerfile' >> "$GITHUB_OUTPUT"
+            echo 'image=sudip-portfolio-express-api' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ steps.dockerfile.outputs.path }}
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/${{ steps.dockerfile.outputs.image }}:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/${{ steps.dockerfile.outputs.image }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  twistlock:
+    name: Scan / Prisma Cloud Compute
+    needs: image-build
+    if: ${{ (inputs.deploy_target == 'container-app' || inputs.deploy_target == 'express-container') && vars.TWISTLOCK_ENABLED == 'true' && vars.PRISMA_TWISTLOCK_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          docker run --rm \
+            -e PRISMA_TWISTLOCK_URL='${{ vars.PRISMA_TWISTLOCK_URL }}' \
+            -e PRISMA_TWISTLOCK_USER='${{ secrets.PRISMA_TWISTLOCK_USER }}' \
+            -e PRISMA_TWISTLOCK_PASSWORD='${{ secrets.PRISMA_TWISTLOCK_PASSWORD }}' \
+            ghcr.io/paloaltonetworks/pc-scan:latest \
+            scan --image ghcr.io/${{ github.repository_owner }}/${{ inputs.app_name == 'fastify-api' && 'sudip-portfolio-api' || 'sudip-portfolio-express-api' }}:${{ github.sha }}
+
+  deployment:
+    name: Deploy ${{ inputs.app_name }}
+    needs: [build, image-build, twistlock]
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.image-build.result != 'failure' && needs.twistlock.result != 'failure' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.app_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy frontend shell
+        if: ${{ inputs.deploy_target == 'static-web-app' }}
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          action: upload
+          app_location: frontend/dist
+          output_location: ""
+          skip_app_build: true
+      - name: Publish form-designer remote assets
+        if: ${{ inputs.deploy_target == 'static-assets' }}
+        run: |
+          echo 'Form designer build artifact prepared for frontend shell federation.'
+          test -f frontend-form-designer/dist/remoteEntry.js
+      - uses: azure/login@v2
+        if: ${{ (inputs.deploy_target == 'container-app' || inputs.deploy_target == 'express-container') && vars.AZURE_DEPLOY_ENABLED == 'true' }}
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+      - name: Deploy Fastify Container App image
+        if: ${{ inputs.deploy_target == 'container-app' }}
+        run: |
+          az deployment group create \
+            --subscription '${{ vars.AZURE_SUBSCRIPTION_ID }}' \
+            --resource-group '${{ vars.AZURE_RESOURCE_GROUP }}' \
+            --name app-onboard-${GITHUB_SHA::8} \
+            --template-file infra/main.bicep \
+            --parameters @infra/main.parameters.json \
+            --parameters containerImage='ghcr.io/${{ github.repository_owner }}/sudip-portfolio-api:${{ github.sha }}'
+      - name: Deploy Express Container App image
+        if: ${{ inputs.deploy_target == 'express-container' }}
+        run: |
+          az deployment group create \
+            --subscription '${{ vars.AZURE_SUBSCRIPTION_ID }}' \
+            --resource-group '${{ vars.AZURE_RESOURCE_GROUP }}' \
+            --name app-onboard-express-${GITHUB_SHA::8} \
+            --template-file infra/main.bicep \
+            --parameters @infra/main.parameters.json \
+            --parameters expressContainerImage='ghcr.io/${{ github.repository_owner }}/sudip-portfolio-express-api:${{ github.sha }}'

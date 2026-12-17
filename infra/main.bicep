@@ -6,8 +6,11 @@ param location string = 'eastus2'
 @description('Existing Container Apps environment name.')
 param containerEnvironmentName string = 'cae-sudipfullstack-dev-af6f'
 
-@description('Container image used for the API.')
+@description('Container image used for the Fastify API.')
 param containerImage string = 'mcr.microsoft.com/k8se/quickstart:latest'
+
+@description('Container image used for the Express compatibility API.')
+param expressContainerImage string = 'mcr.microsoft.com/k8se/quickstart:latest'
 
 @description('App Onboard session ID.')
 param sessionId string = 'af6fc8c0-ccd7-4cce-957f-cfb1debdc0d4'
@@ -90,6 +93,56 @@ resource containerApp 'Microsoft.App/containerApps@2025-01-01' = {
   }
 }
 
+resource expressContainerApp 'Microsoft.App/containerApps@2025-01-01' = {
+  name: 'ca-express-sudipfullstack-dev-af6f04'
+  location: location
+  tags: tags
+  properties: {
+    managedEnvironmentId: existingContainerEnvironment.id
+    configuration: {
+      activeRevisionsMode: 'Single'
+      ingress: {
+        external: true
+        targetPort: 4001
+        transport: 'auto'
+      }
+    }
+    template: {
+      containers: [
+        {
+          name: 'api-express'
+          image: expressContainerImage
+          resources: {
+            cpu: json('0.25')
+            memory: '0.5Gi'
+          }
+          env: [
+            { name: 'NODE_ENV', value: 'production' }
+            { name: 'EXPRESS_PORT', value: '4001' }
+          ]
+          probes: [
+            {
+              type: 'Liveness'
+              httpGet: {
+                path: '/health'
+                port: 4001
+              }
+              periodSeconds: 30
+              timeoutSeconds: 5
+            }
+          ]
+        }
+      ]
+      scale: {
+        minReplicas: 0
+        maxReplicas: 1
+      }
+    }
+  }
+}
+
 output containerAppName string = containerApp.name
 output containerAppFqdn string = containerApp.properties.configuration.ingress.fqdn
 output managedIdentityId string = managedIdentity.id
+output expressContainerAppName string = expressContainerApp.name
+output expressContainerAppFqdn string = expressContainerApp.properties.configuration.ingress.fqdn

@@ -1,0 +1,37 @@
+name: Express API
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'services/api-express/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'shared/**'
+      - '.github/workflows/express-api.yml'
+      - '.github/workflows/_application-pipeline.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'services/api-express/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'shared/**'
+      - '.github/workflows/express-api.yml'
+      - '.github/workflows/_application-pipeline.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  security-events: write
+
+jobs:
+  pipeline:
+    uses: ./.github/workflows/_application-pipeline.yml
+    with:
+      app_name: express-api
+      workspace: '@showcase/api-express'
+      build_command: 'npm run build --workspace @showcase/api-express'
+      deploy_target: express-container
+      app_path: services/api-express

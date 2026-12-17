@@ -8,117 +8,93 @@ pool:
   vmImage: ubuntu-latest
 
 stages:
-  - stage: Install
-    displayName: Install
+  - stage: Detect
+    displayName: Detect changed applications
     jobs:
-      - job: InstallDependencies
+      - job: Changes
         steps:
-          - script: |
-              node --version
-              npm --version
-              npm ci
+          - checkout: self
+            fetchDepth: '0'
+          - pwsh: |
+              $base = if ($env:SYSTEM_PULLREQUEST_TARGETBRANCH) { "origin/$env:SYSTEM_PULLREQUEST_TARGETBRANCH" } else { 'HEAD^' }
+              $changed = git diff --name-only $base HEAD
+              $shell = $changed | Where-Object { $_ -match '^frontend/' -or $_ -match '^shared/' -or $_ -match '^package(-lock)?\.json$' }
+              $forms = $changed | Where-Object { $_ -match '^frontend-form-designer/' -or $_ -match '^shared/' -or $_ -match '^package(-lock)?\.json$' }
+              $fastify = $changed | Where-Object { $_ -match '^services/api-fastify/' -or $_ -match '^infra/' -or $_ -match '^shared/' -or $_ -match '^package(-lock)?\.json$' }
+              $express = $changed | Where-Object { $_ -match '^services/api-express/' -or $_ -match '^infra/' -or $_ -match '^shared/' -or $_ -match '^package(-lock)?\.json$' }
+              Write-Host "##vso[task.setvariable variable=shell;isOutput=true]$([bool]$shell)"
+              Write-Host "##vso[task.setvariable variable=forms;isOutput=true]$([bool]$forms)"
+              Write-Host "##vso[task.setvariable variable=fastify;isOutput=true]$([bool]$fastify)"
+              Write-Host "##vso[task.setvariable variable=express;isOutput=true]$([bool]$express)"
+            name: Detect
 
-  - stage: Validation
-    displayName: Validation
-    dependsOn: Install
+  - stage: FrontendShell
+    displayName: Frontend shell
+    dependsOn: Detect
+    condition: and(succeeded(), eq(dependencies.Detect.outputs['Changes.Detect.shell'], 'True'))
     jobs:
-      - job: Lint
+      - job: FrontendPipeline
         steps:
+          - script: npm ci
+          - script: npm run lint --workspace @showcase/frontend
+          - script: npm run typecheck --workspace @showcase/frontend
+          - script: npm run test --workspace @showcase/frontend
+          - script: npm run build --workspace @showcase/frontend
+          - script: npm run build --workspace @showcase/form-designer
           - script: |
-              node --version
-              npm ci
-          - script: npm run lint
-      - job: Typecheck
-        steps:
-          - script: |
-              node --version
-              npm ci
-          - script: npm run typecheck
-      - job: UnitTest
-        steps:
-          - script: |
-              node --version
-              npm ci
-          - script: npm run test:unit
-
-  - stage: Build
-    displayName: Build
-    dependsOn: Validation
-    jobs:
-      - job: BuildWorkspaces
-        steps:
-          - script: |
-              node --version
-              npm ci
-          - script: npm run build
-
-  - stage: SAST
-    displayName: SAST and code scans
-    dependsOn: Validation
-    jobs:
-      - job: CodeScans
-        steps:
-          - script: |
-              node --version
-              npm ci
-          - script: npx oxlint --fix
-          - script: npm audit --audit-level=high
-          - script: docker run --rm -v "$(Build.SourcesDirectory):/src" -w /src returntocorp/semgrep:latest semgrep --config p/javascript --config p/security-audit --autofix --metrics=off /src
-          - pwsh: scripts/pipeline/security-scans.ps1
+              mkdir -p frontend/dist/form-designer
+              cp -R frontend-form-designer/dist/. frontend/dist/form-designer/
+          - pwsh: scripts/pipeline/security-scans.ps1 -Scanner sonar
             env:
               SONAR_HOST_URL: $(SONAR_HOST_URL)
               SONAR_TOKEN: $(SONAR_TOKEN)
               SONAR_PROJECT_KEY: $(SONAR_PROJECT_KEY)
-              SYNOPSYS_BLACK_DUCK_URL: $(SYNOPSYS_BLACK_DUCK_URL)
-              SYNOPSYS_BLACK_DUCK_TOKEN: $(SYNOPSYS_BLACK_DUCK_TOKEN)
-              BLACK_DUCK_PROJECT_NAME: $(Build.Repository.Name)
 
-  - stage: ImageBuild
-    displayName: Image build and scan
-    dependsOn:
-      - Build
-      - SAST
-    condition: succeeded()
+  - stage: FormDesigner
+    displayName: Form designer
+    dependsOn: Detect
+    condition: and(succeeded(), eq(dependencies.Detect.outputs['Changes.Detect.forms'], 'True'))
     jobs:
-      - job: BuildImage
+      - job: FormDesignerPipeline
         steps:
+          - script: npm ci
+          - script: npm run lint --workspace @showcase/form-designer
+          - script: npm run typecheck --workspace @showcase/form-designer
+          - script: npm run test --workspace @showcase/form-designer
+          - script: npm run build --workspace @showcase/form-designer
+          - script: npm run build --workspace @showcase/frontend
           - script: |
-              docker build -t $(CONTAINER_IMAGE):$(Build.SourceVersion) -f services/api-fastify/Dockerfile .
-              docker tag $(CONTAINER_IMAGE):$(Build.SourceVersion) $(CONTAINER_IMAGE):latest
+              mkdir -p frontend/dist/form-designer
+              cp -R frontend-form-designer/dist/. frontend/dist/form-designer/
+
+  - stage: FastifyAPI
+    displayName: Fastify API
+    dependsOn: Detect
+    condition: and(succeeded(), eq(dependencies.Detect.outputs['Changes.Detect.fastify'], 'True'))
+    jobs:
+      - job: FastifyPipeline
+        steps:
+          - script: npm ci
+          - script: npm run lint --workspace @showcase/api-fastify
+          - script: npm run typecheck --workspace @showcase/api-fastify
+          - script: npm run test:unit --workspace @showcase/api-fastify
+          - script: docker build -t $(CONTAINER_IMAGE):$(Build.SourceVersion) -f services/api-fastify/Dockerfile .
           - pwsh: scripts/pipeline/security-scans.ps1 -Scanner twistlock
             env:
               PRISMA_TWISTLOCK_URL: $(PRISMA_TWISTLOCK_URL)
               PRISMA_TWISTLOCK_USER: $(PRISMA_TWISTLOCK_USER)
               PRISMA_TWISTLOCK_PASSWORD: $(PRISMA_TWISTLOCK_PASSWORD)
               IMAGE_TO_SCAN: $(CONTAINER_IMAGE):$(Build.SourceVersion)
-          - script: |
-              echo $(CONTAINER_REGISTRY_PASSWORD) | docker login $(CONTAINER_REGISTRY) -u $(CONTAINER_REGISTRY_USERNAME) --password-stdin
-              docker push $(CONTAINER_IMAGE):$(Build.SourceVersion)
-              docker push $(CONTAINER_IMAGE):latest
-            condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
 
-  - stage: Deployment
-    displayName: Deployment
-    dependsOn: ImageBuild
-    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+  - stage: ExpressAPI
+    displayName: Express API
+    dependsOn: Detect
+    condition: and(succeeded(), eq(dependencies.Detect.outputs['Changes.Detect.express'], 'True'))
     jobs:
-      - deployment: DeployProduction
-        environment: production
-        strategy:
-          runOnce:
-            deploy:
-              steps:
-                - checkout: self
-                - task: AzureCLI@2
-                  inputs:
-                    azureSubscription: $(AZURE_SERVICE_CONNECTION)
-                    scriptType: pscore
-                    scriptLocation: inlineScript
-                    inlineScript: |
-                      az deployment group create `
-                        --subscription '$(AZURE_SUBSCRIPTION_ID)' `
-                        --resource-group '$(AZURE_RESOURCE_GROUP)' `
-                        --name "app-onboard-$(Build.SourceVersion)" `
-                        --template-file infra/main.bicep `
-                        --parameters @infra/main.parameters.json `
-                        --parameters containerImage='$(CONTAINER_IMAGE):$(Build.SourceVersion)'
+      - job: ExpressPipeline
+        steps:
+          - script: npm ci
+          - script: npm run lint --workspace @showcase/api-express
+          - script: npm run typecheck --workspace @showcase/api-express
+          - script: npm run test --workspace @showcase/api-express
+          - script: docker build -t $(EXPRESS_CONTAINER_IMAGE):$(Build.SourceVersion) -f services/api-express/Dockerfile .

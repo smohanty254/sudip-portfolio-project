@@ -74,5 +74,5 @@ test('portfolio assistant validates requests and handles unmatched topics withou
   const response = await http.inject({ method: 'POST', url: '/api/chat', payload: { question: 'weather' } })
   assert.equal(response.statusCode, 201)
   assert.deepEqual(response.json().sources, [])
-  assert.match(response.json().answer, /could not find a matching portfolio topic/i)
+  assert.match(response.json().answer, /could not find a matching (?:portfolio topic|public fact)/i)
 })

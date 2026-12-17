@@ -1,0 +1,43 @@
+name: Fastify API
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'services/api-fastify/**'
+      - 'services/api-fastify/Dockerfile'
+      - 'infra/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'shared/**'
+      - '.github/workflows/fastify-api.yml'
+      - '.github/workflows/_application-pipeline.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'services/api-fastify/**'
+      - 'services/api-fastify/Dockerfile'
+      - 'infra/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'shared/**'
+      - '.github/workflows/fastify-api.yml'
+      - '.github/workflows/_application-pipeline.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  security-events: write
+
+jobs:
+  pipeline:
+    uses: ./.github/workflows/_application-pipeline.yml
+    with:
+      app_name: fastify-api
+      workspace: '@showcase/api-fastify'
+      build_command: 'npm run build --workspace @showcase/api-fastify'
+      deploy_target: container-app
+      app_path: services/api-fastify
+    secrets:
+      AZURE_CREDENTIALS: ${{ secrets.AZURE_CREDENTIALS }}

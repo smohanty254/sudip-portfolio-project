@@ -1,16 +1,26 @@
 # Release Pipeline
 
-The release pipeline is implemented in `.github/workflows/release-pipeline.yml` and mirrors the stages in `azure-pipelines.yml`.
+The application pipelines are component-owned under `.github/workflows/` and share `.github/workflows/_application-pipeline.yml` for install, validation, build, SAST, image build, scan, and deployment stages. `azure-pipelines.yml` mirrors component change detection.
+
+## Component workflows
+
+- `frontend-shell.yml` — shell frontend changes
+- `form-designer.yml` — form-designer remote changes
+- `fastify-api.yml` — Fastify API, Fastify Dockerfile, infrastructure, or shared changes
+- `express-api.yml` — Express API changes
+- `sast-autofix.yml` — reviewable SAST and lint autofix pull requests
+
+Shared files such as `package.json`, `package-lock.json`, and `shared/**` trigger the shell and form-designer pipelines. Fastify and Express also receive shared-file triggers. A change inside only one app does not run the other app pipelines.
 
 ## Stages
 
 1. **Install** — `npm ci`
-2. **Validation** — lint, typecheck, unit tests
-3. **Build** — all frontend, remote, API, and adapter workspaces
-4. **SAST** — CodeQL, Semgrep, and optional Sonar/Synopsys scans
-5. **Image build** — Docker image for `services/api-fastify`
-6. **Container scan** — optional Prisma Cloud Compute/Twistlock scan
-7. **Deployment** — Azure Static Web Apps plus Container Apps Bicep redeploy
+2. **Validation** — app-specific lint, typecheck, and unit tests
+3. **Build** — app-specific build output
+4. **SAST** — CodeQL and Semgrep
+5. **Vendor scans** — optional Sonar, Synopsys, and Prisma Cloud Compute/Twistlock
+6. **Image build** — only for Container API components
+7. **Deployment** — static assets or the component-specific Container App/SWA deployment
 
 ## Required deployment variables
 
