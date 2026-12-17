@@ -18,9 +18,9 @@ GitHub repository variables:
 
 - `AZURE_SUBSCRIPTION_ID`
 - `AZURE_RESOURCE_GROUP`
-- `SONAR_HOST_URL` and `SONAR_PROJECT_KEY` for Sonar
-- `SYNOPSYS_BLACK_DUCK_URL` and `BLACK_DUCK_PROJECT_NAME` for Synopsys
-- `PRISMA_TWISTLOCK_URL` for Prisma Cloud Compute
+- `SONAR_ENABLED=true`, `SONAR_HOST_URL`, and `SONAR_PROJECT_KEY` for Sonar
+- `SYNOPSYS_ENABLED=true`, `SYNOPSYS_BLACK_DUCK_URL`, and `BLACK_DUCK_PROJECT_NAME` for Synopsys
+- `TWISTLOCK_ENABLED=true` and `PRISMA_TWISTLOCK_URL` for Prisma Cloud Compute
 
 GitHub repository secrets:
 

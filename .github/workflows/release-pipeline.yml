@@ -102,7 +102,7 @@ jobs:
     name: Scan / Sonar
     needs: validation
     runs-on: ubuntu-latest
-    if: ${{ vars.SONAR_HOST_URL != '' && secrets.SONAR_TOKEN != '' }}
+    if: ${{ vars.SONAR_ENABLED == 'true' && vars.SONAR_HOST_URL != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -120,7 +120,7 @@ jobs:
     name: Scan / Synopsys Black Duck
     needs: build
     runs-on: ubuntu-latest
-    if: ${{ vars.SYNOPSYS_BLACK_DUCK_URL != '' && secrets.SYNOPSYS_BLACK_DUCK_TOKEN != '' }}
+    if: ${{ vars.SYNOPSYS_ENABLED == 'true' && vars.SYNOPSYS_BLACK_DUCK_URL != '' }}
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -180,7 +180,7 @@ jobs:
     name: Scan / Prisma Cloud Compute
     needs: image
     runs-on: ubuntu-latest
-    if: ${{ vars.PRISMA_TWISTLOCK_URL != '' && secrets.PRISMA_TWISTLOCK_USER != '' && secrets.PRISMA_TWISTLOCK_PASSWORD != '' }}
+    if: ${{ vars.TWISTLOCK_ENABLED == 'true' && vars.PRISMA_TWISTLOCK_URL != '' }}
     steps:
       - uses: actions/checkout@v4
       - run: |
