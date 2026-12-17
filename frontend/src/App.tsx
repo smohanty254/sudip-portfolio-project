@@ -48,12 +48,12 @@ function useAppShell() {
 const skillGroups = [
   { title: 'Frontend', items: ['React', 'TypeScript', 'JavaScript ES6+', 'TanStack Router', 'React Router', 'Microfrontends', 'React Hook Form', 'AG Grid', 'HTML5 / CSS3', 'WCAG'] },
   { title: 'Backend', items: ['Node.js', 'NestJS', 'Fastify', 'Express.js', 'REST', 'GraphQL', 'Clean Architecture', 'SOLID'] },
-  { title: 'Data & cloud', items: ['PostgreSQL', 'SQL Server', 'MongoDB', 'AWS Lambda', 'API Gateway', 'CloudFront', 'Azure Functions'] },
+  { title: 'Data & cloud', items: ['Cosmos DB', 'PostgreSQL', 'SQL Server', 'MongoDB', 'AWS Lambda', 'API Gateway', 'CloudFront', 'Azure Functions'] },
   { title: 'Delivery', items: ['Docker', 'GitHub Actions', 'Azure DevOps', 'CI/CD', 'Oxlint', 'Linux / UNIX', 'Agile Scrum', 'Code Reviews', 'Mentoring'] },
 ]
 
 const projects = [
-  { number: '01', title: 'Enterprise Inventory', description: 'A practical operations dashboard with typed APIs, a live data grid, and a relational data model.', tags: ['React', 'Fastify', 'PostgreSQL', 'GraphQL'] },
+  { number: '01', title: 'Enterprise Inventory', description: 'A practical operations dashboard with typed APIs, a live data grid, and a server-backed data model.', tags: ['React', 'Fastify', 'Cosmos DB', 'GraphQL'] },
   { number: '02', title: 'Dynamic Form Studio', description: 'A schema-first form designer that separates business configuration from rendering and validation.', tags: ['React Hook Form', 'TypeScript', 'Context API'] },
   { number: '03', title: 'Cloud Adapter Lab', description: 'Small AWS and Azure HTTP entry points over shared application capabilities.', tags: ['AWS Lambda', 'Azure Functions', 'Docker'] },
 ]
@@ -163,7 +163,7 @@ function OverviewPage() {
         <Stat value="10+" label="Years in software" />
         <Stat value="03" label="Enterprise teams" />
         <Stat value="12+" label="Core technologies" />
-        <div className="stat-card api-stat"><span className={`status-pip ${apiStatus}`} /><div><strong>{apiStatus === 'checking' ? 'Checking API' : apiStatus === 'online' ? 'API connected' : 'API offline'}</strong><small>{apiStatus === 'online' ? 'NestJS · Fastify · PostgreSQL' : 'Start the API to connect'}</small></div></div>
+        <div className="stat-card api-stat"><span className={`status-pip ${apiStatus}`} /><div><strong>{apiStatus === 'checking' ? 'Checking API' : apiStatus === 'online' ? 'API connected' : 'API offline'}</strong><small>{apiStatus === 'online' ? 'NestJS · Fastify · Cosmos DB' : 'Retry the API connection'}</small></div></div>
       </section>
 
       <section className="content-section">
@@ -340,9 +340,9 @@ function InventoryPage() {
   }
 
   return <div className="inner-page">
-    <PageIntro eyebrow="INTERACTIVE LAB / 02" title={<>Operations, at a<br /><em>glance.</em></>} description="A working inventory screen backed by PostgreSQL, Fastify REST endpoints, and forms created in the form designer." />
+    <PageIntro eyebrow="INTERACTIVE LAB / 02" title={<>Operations, at a<br /><em>glance.</em></>} description="A working inventory screen backed by Azure Cosmos DB, Fastify REST endpoints, and forms created in the form designer." />
     <div className="inventory-toolbar">
-      <div className="inventory-metrics"><div><strong>{items.length}</strong><small>CATALOG ITEMS</small></div><div><strong>{lowStock}</strong><small>NEEDS ATTENTION</small></div><div><strong>{activeForm ? activeForm.title : 'PostgreSQL'}</strong><small>{activeForm ? 'ACTIVE FORM' : 'DATA STORE'}</small></div></div>
+      <div className="inventory-metrics"><div><strong>{items.length}</strong><small>CATALOG ITEMS</small></div><div><strong>{lowStock}</strong><small>NEEDS ATTENTION</small></div><div><strong>{activeForm ? activeForm.title : 'Cosmos DB'}</strong><small>{activeForm ? 'ACTIVE FORM' : 'DATA STORE'}</small></div></div>
       {writesEnabled ? <form className="add-item-form" onSubmit={(event) => { void addItem(event) }}>
         <input aria-label="Item name" value={name} onChange={(event) => setName(event.target.value)} placeholder="New item name" required />
         <input aria-label="Category" value={category} onChange={(event) => setCategory(event.target.value)} placeholder="Category" required />
@@ -360,7 +360,7 @@ function InventoryPage() {
         <button className="mui-button" type="submit">Use form values</button>
       </form>
     </section>}
-    {error && <div className="error-banner" role="alert"><strong>API error</strong><span>{error}. Start PostgreSQL and the Fastify API, then refresh.</span><button type="button" onClick={() => { setMutationError(''); void settings.refetch(); if (settings.data) void inventory.refetch() }}>Retry</button></div>}
+    {error && <div className="error-banner" role="alert"><strong>API error</strong><span>{error}. Verify the Fastify API and Cosmos DB connection, then refresh.</span><button type="button" onClick={() => { setMutationError(''); void settings.refetch(); if (settings.data) void inventory.refetch() }}>Retry</button></div>}
     <section className={`grid-panel${compact ? ' grid-compact' : ''}`}>
       <div className="grid-heading"><div><span className="section-kicker">LIVE DATA</span><h2>Inventory catalog</h2></div><span className="grid-records">{loading ? 'LOADING…' : `${items.length} RECORDS`}</span></div>
       {loading ? <div className="grid-loading">Connecting to the API…</div> : items.length === 0 && !error ? <div className="empty-state">{writesEnabled ? 'No inventory items yet. Add one above to create the first record.' : 'No inventory items available.'}</div> : <div className="inventory-grid"><AgGridReact rowData={items} columnDefs={inventoryColumns} theme={themeQuartz} domLayout="autoHeight" animateRows /></div>}
