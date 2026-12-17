@@ -231,6 +231,8 @@ jobs:
   deployment:
     name: Deploy ${{ inputs.app_name }}
     needs: [build, image-build, twistlock]
+    env:
+      AZURE_CREDENTIALS: ${{ secrets.AZURE_CREDENTIALS }}
     if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.image-build.result != 'failure' && needs.twistlock.result != 'failure' }}
     runs-on: ubuntu-latest
     environment:
@@ -269,11 +271,11 @@ jobs:
           echo 'Form designer build artifact prepared for frontend shell federation.'
           test -f frontend-form-designer/dist/remoteEntry.js
       - uses: azure/login@v2
-        if: ${{ (inputs.deploy_target == 'container-app' || inputs.deploy_target == 'express-container') && vars.AZURE_DEPLOY_ENABLED == 'true' }}
+        if: ${{ (inputs.deploy_target == 'container-app' || inputs.deploy_target == 'express-container') && vars.AZURE_DEPLOY_ENABLED == 'true' && env.AZURE_CREDENTIALS != '' }}
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
       - name: Deploy Fastify Container App image
-        if: ${{ inputs.deploy_target == 'container-app' && vars.AZURE_DEPLOY_ENABLED == 'true' }}
+        if: ${{ inputs.deploy_target == 'container-app' && vars.AZURE_DEPLOY_ENABLED == 'true' && env.AZURE_CREDENTIALS != '' }}
         run: |
           az deployment group create \
             --subscription '${{ vars.AZURE_SUBSCRIPTION_ID }}' \
@@ -283,7 +285,7 @@ jobs:
             --parameters @infra/main.parameters.json \
             --parameters containerImage='ghcr.io/${{ github.repository_owner }}/sudip-portfolio-api:${{ github.sha }}'
       - name: Deploy Express Container App image
-        if: ${{ inputs.deploy_target == 'express-container' && vars.AZURE_DEPLOY_ENABLED == 'true' }}
+        if: ${{ inputs.deploy_target == 'express-container' && vars.AZURE_DEPLOY_ENABLED == 'true' && env.AZURE_CREDENTIALS != '' }}
         run: |
           az deployment group create \
             --subscription '${{ vars.AZURE_SUBSCRIPTION_ID }}' \
