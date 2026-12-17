@@ -149,7 +149,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: ${{ inputs.build_command }}
+      - name: Build application
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || 'https://ca-sudipfullstack-dev-af6f04.salmonpebble-d630746f.eastus2.azurecontainerapps.io' }}
+          FORM_DESIGNER_REMOTE_URL: ${{ vars.FORM_DESIGNER_REMOTE_URL || 'https://gray-pond-02974550f.8.azurestaticapps.net/form-designer/remoteEntry.js' }}
+        run: ${{ inputs.build_command }}
       - name: Assemble frontend artifacts
         if: ${{ inputs.deploy_target == 'static-web-app' || inputs.deploy_target == 'static-assets' }}
         run: |
@@ -240,6 +244,9 @@ jobs:
           cache: npm
       - name: Build frontend and form-designer artifacts
         if: ${{ inputs.deploy_target == 'static-web-app' }}
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || 'https://ca-sudipfullstack-dev-af6f04.salmonpebble-d630746f.eastus2.azurecontainerapps.io' }}
+          FORM_DESIGNER_REMOTE_URL: ${{ vars.FORM_DESIGNER_REMOTE_URL || 'https://gray-pond-02974550f.8.azurestaticapps.net/form-designer/remoteEntry.js' }}
         run: |
           npm ci
           npm run build --workspace @showcase/form-designer
