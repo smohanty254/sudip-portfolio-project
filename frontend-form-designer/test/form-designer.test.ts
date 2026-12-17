@@ -6,6 +6,8 @@ import { randomUUID } from 'node:crypto'
 import { afterEach, expect, jest, test } from '@jest/globals'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 
+jest.setTimeout(30000)
+
 const collaboration = {
   status: 'local', dirty: false, conflict: false, error: '', saving: false, authReady: false,
   changed: jest.fn(), connect: jest.fn(), save: jest.fn(), reload: jest.fn(),

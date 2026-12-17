@@ -468,6 +468,187 @@ textarea:focus-visible {
   align-self: end;
 }
 
+.designer-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.mode-switch {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(90px, 1fr));
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.mode-switch button,
+.designer-toolbar > button {
+  min-height: 36px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.mode-switch button.active {
+  background: var(--teal);
+  color: #07120f;
+}
+
+.designer-toolbar > button {
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+
+.form-lab-grid {
+  grid-template-columns: 180px minmax(300px, 1.25fr) 210px minmax(280px, 1fr);
+}
+
+.step-tabs {
+  display: flex;
+  gap: 8px;
+  margin: -2px 0 14px;
+  overflow-x: auto;
+}
+
+.step-tabs button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.step-tabs button.active {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+
+.step-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 14px;
+}
+
+.step-controls input {
+  min-width: 180px;
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.step-controls button {
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+}
+
+.field-palette,
+.logic-inspector {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.018);
+}
+
+.field-palette > button {
+  width: 100%;
+  min-height: 42px;
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--text);
+  cursor: grab;
+}
+
+.logic-inspector label {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.logic-inspector select,
+.logic-inspector input {
+  min-height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.wizard-runner {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 24px;
+}
+
+.wizard-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.wizard-progress {
+  height: 5px;
+  margin: 18px 0;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.wizard-progress span {
+  display: block;
+  height: 100%;
+  background: var(--teal);
+}
+
+.wizard-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.wizard-steps li {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.wizard-steps li.active {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+
+.wizard-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
 .field-list {
   display: grid;
   margin-top: 8px;
@@ -516,7 +697,23 @@ textarea:focus-visible {
   opacity: 0.38;
   cursor: not-allowed;
 }
+.field-row.is-dragging {
+  position: relative;
+  z-index: 10;
+  border: 1px solid rgba(61, 208, 178, 0.55);
+  border-radius: 8px;
+  background: rgba(61, 208, 178, 0.08);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+}
 
+.field-row .drag-handle {
+  touch-action: none;
+  cursor: grab;
+}
+
+.field-row .drag-handle:active {
+  cursor: grabbing;
+}
 .preview-form {
   display: grid;
   gap: 14px;

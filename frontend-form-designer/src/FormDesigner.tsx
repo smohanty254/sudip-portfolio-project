@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@mui/material'
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core'
+import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core'
 import type { DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -10,6 +10,9 @@ import { hasCircularVisibility, isFieldVisible, parseBounds } from './form-rules
 import type { FieldDefinition, FieldType } from './form-rules'
 import { useCollaboration } from './use-collaboration'
 import { saveFormToCatalog, setActiveInventoryForm } from '../../shared/form-catalog'
+import { FormDesignerStoreProvider, useFormDesignerStore } from './form-designer-store'
+import { WizardRunner } from './WizardRunner'
+import type { FormTemplate, FormQuestion } from './form-template'
 
 type FieldSettings = {
   label: string
@@ -19,9 +22,10 @@ type FieldSettings = {
   max: string
   dependency: string
   equals: string
+  parentQuestionId: string
 }
 
-const emptySettings: FieldSettings = { label: '', type: 'text', required: false, min: '', max: '', dependency: '', equals: '' }
+const emptySettings: FieldSettings = { label: '', type: 'text', required: false, min: '', max: '', dependency: '', equals: '', parentQuestionId: '' }
 
 function SortableField({ field, index, count, onEdit, onRemove, onMove }: {
   field: FieldDefinition
@@ -31,8 +35,8 @@ function SortableField({ field, index, count, onEdit, onRemove, onMove }: {
   onRemove: () => void
   onMove: (direction: -1 | 1) => void
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: field.id })
-  return <div ref={setNodeRef} className="field-row" style={{ transform: CSS.Transform.toString(transform), transition }}>
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: field.id })
+  return <div ref={setNodeRef} className={`field-row${isDragging ? ' is-dragging' : ''}`} style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 10 : undefined }}>
     <button className="drag-handle" type="button" {...attributes} {...listeners} aria-label={`Drag ${field.label} to reorder`}>↕</button>
     <span className="field-index">{String(index + 1).padStart(2, '0')}</span>
     <div><strong>{field.label}</strong><small>{field.type} {field.required && '· required'} {field.visibleWhen && '· conditional'}</small></div>
@@ -43,7 +47,7 @@ function SortableField({ field, index, count, onEdit, onRemove, onMove }: {
   </div>
 }
 
-export default function FormDesigner() {
+function FormDesignerInner() {
   const [fields, setFields] = useState<FieldDefinition[]>([
     { id: 'name', label: 'Full name', type: 'text', required: true },
     { id: 'email', label: 'Work email', type: 'email', required: true },
@@ -67,8 +71,28 @@ export default function FormDesigner() {
   const previewValues = watchPreview()
   const fieldType = watch('type')
   const dependency = watch('dependency')
+  const designerStore = useFormDesignerStore()
+  useEffect(() => {
+    designerStore.setTemplate((current) => {
+      const questions: FormQuestion[] = fields.map((field, index) => ({
+        id: field.id,
+        sectionId: current.sections[0]?.id ?? 'step_customer',
+        parentQuestionId: field.parentQuestionId,
+        type: field.type === 'email' ? 'text' : field.type === 'repeater' || field.type === 'computed' ? 'text' : field.type,
+        label: field.label,
+        placeholder: `Enter ${field.label.toLowerCase()}`,
+        orderIndex: index,
+        validation: { required: field.required, min: field.min, max: field.max },
+      }))
+      const sections = current.sections.length
+        ? current.sections.map((section, index) => index === 0 ? { ...section, questions } : section)
+        : [{ id: 'step_customer', title: 'Customer details', orderIndex: 0, questions }]
+      return { ...current, sections }
+    })
+  }, [fields, designerStore.setTemplate])
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
@@ -95,6 +119,7 @@ export default function FormDesigner() {
       type: values.type,
       required: values.required,
       ...bounds,
+      ...(values.parentQuestionId ? { parentQuestionId: values.parentQuestionId } : {}),
       ...(values.dependency ? { visibleWhen: { fieldId: values.dependency, equals: values.equals } } : {}),
     }
     const next = editing ? fields.map((item) => item.id === editing ? field : item) : [...fields, field]
@@ -114,6 +139,7 @@ export default function FormDesigner() {
     reset({
       label: field.label, type: field.type, required: field.required,
       min: field.min?.toString() ?? '', max: field.max?.toString() ?? '',
+      parentQuestionId: field.parentQuestionId ?? '',
       dependency: field.visibleWhen?.fieldId ?? '', equals: field.visibleWhen?.equals ?? '',
     })
     setEditing(field.id)
@@ -180,13 +206,25 @@ export default function FormDesigner() {
   }
 
   function exportSchema() {
-    const schema = {
-      formId: 'order_intake_v1',
-      version: 3,
-      settings: { submitEndpoint: '/api/orders', draftStorage: 'local+server' },
-      fields,
+    const template: FormTemplate = {
+      ...designerStore.template,
+      sections: [{
+        id: 'step_customer',
+        title: 'Customer details',
+        orderIndex: 0,
+        questions: fields.map((field, index): FormQuestion => ({
+          id: field.id,
+          sectionId: 'step_customer',
+          type: field.type === 'email' ? 'text' : field.type === 'repeater' || field.type === 'computed' ? 'text' : field.type,
+          label: field.label,
+          orderIndex: index,
+          parentQuestionId: field.parentQuestionId,
+          validation: { required: field.required, min: field.min, max: field.max },
+        })),
+      }],
     }
-    const blob = new Blob([JSON.stringify(schema, null, 2)], { type: 'application/json' })
+    const schema = JSON.stringify(template, null, 2)
+    const blob = new Blob([schema], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
@@ -211,7 +249,38 @@ export default function FormDesigner() {
         }}>{collaboration.status === 'ready' ? 'Discard local edits and reload' : 'Retry shared form connection'}</button>
         {collaboration.error && <p role="alert">{collaboration.error}</p>}
       </div>}
-      <div className="form-lab-grid">
+      <div className="designer-toolbar">
+        <div className="mode-switch" role="group" aria-label="Designer mode">
+          <button type="button" className={designerStore.mode === 'builder' ? 'active' : ''} onClick={() => designerStore.setMode('builder')}>Builder</button>
+          <button type="button" className={designerStore.mode === 'preview' ? 'active' : ''} onClick={() => designerStore.setMode('preview')}>Preview</button>
+        </div>
+        <button type="button" onClick={designerStore.addSection}>Add step</button>
+      </div>
+      <div className="step-tabs" role="tablist" aria-label="Form steps">
+        {designerStore.template.sections.map((section, index) => <button type="button" role="tab" aria-selected={designerStore.selectedSectionId === section.id} className={designerStore.selectedSectionId === section.id ? 'active' : ''} key={section.id} onClick={() => designerStore.setSelectedSectionId(section.id)}>
+          {index + 1}. {section.title}
+        </button>)}
+      </div>
+      <div className="step-controls">
+        {designerStore.template.sections.map((section, index) => <div key={section.id} className={designerStore.selectedSectionId === section.id ? 'active' : ''}>
+          {designerStore.selectedSectionId === section.id && <>
+            <input aria-label="Step title" value={section.title} onChange={(event) => designerStore.setTemplate((current) => ({ ...current, sections: current.sections.map((item) => item.id === section.id ? { ...item, title: event.target.value } : item) }))} />
+            <button type="button" disabled={index === 0} onClick={() => designerStore.reorderSections(index, index - 1)}>←</button>
+            <button type="button" disabled={index === designerStore.template.sections.length - 1} onClick={() => designerStore.reorderSections(index, index + 1)}>→</button>
+            <button type="button" disabled={designerStore.template.sections.length === 1} onClick={() => designerStore.deleteSection(section.id)}>Delete step</button>
+          </>}
+        </div>)}
+      </div>
+      {designerStore.mode === 'preview' ? <WizardRunner template={designerStore.template} /> : <div className="form-lab-grid">
+        <aside className="field-palette">
+          <div className="panel-heading"><div><span className="section-kicker">FIELD PALETTE</span><h2>Add fields</h2></div></div>
+          {(['text', 'number', 'select', 'checkbox', 'file', 'date'] as const).map((type) => <button type="button" key={type} draggable onDragStart={(event) => event.dataTransfer.setData('form-field-type', type)} onClick={() => {
+            const labels = { text: 'Text field', number: 'Number field', select: 'Dropdown', checkbox: 'Checkbox', file: 'File upload', date: 'Date' }
+            const next: FieldDefinition = { id: crypto.randomUUID(), label: labels[type], type: type as FieldDefinition['type'], required: false }
+            setFields((current) => [...current, next])
+            collaboration.changed()
+          }}>{type === 'select' ? 'Dropdown' : type === 'file' ? 'File upload' : type[0].toUpperCase() + type.slice(1)}</button>)}
+        </aside>
         <section className="lab-panel">
           <div className="panel-heading"><div><span className="section-kicker">FIELD CONFIGURATION</span><h2>Design your form</h2></div><span className="panel-count">{fields.length} FIELDS</span></div>
           <form id="form-designer-controls" className="designer-form" noValidate onChange={() => { if (collaboration.status !== 'local') collaboration.changed() }} onSubmit={(event) => { void handleSubmit(saveField)(event) }}>
@@ -222,6 +291,8 @@ export default function FormDesigner() {
             <label className="check-label"><input type="checkbox" {...register('required')} /> Required field</label>
             <label>{fieldType === 'number' ? 'Minimum value' : 'Minimum length'}<input type="number" step={fieldType === 'number' ? 'any' : '1'} {...register('min')} /></label>
             <label>{fieldType === 'number' ? 'Maximum value' : 'Maximum length'}<input type="number" step={fieldType === 'number' ? 'any' : '1'} {...register('max')} /></label>
+            <label>Parent question<select {...register('parentQuestionId')}><option value="">No parent</option>{fields.filter((field) => field.id !== editing).map((field) => <option value={field.id} key={field.id}>{field.label}</option>)}</select></label>
+            <label>Parent question<select {...register('parentQuestionId')}><option value="">No parent</option>{fields.filter((field) => field.id !== editing).map((field) => <option value={field.id} key={field.id}>{field.label}</option>)}</select></label>
             <label>Show when field<select {...register('dependency')}><option value="">Always visible</option>{fields.filter((field) => field.id !== editing).map((field) => <option value={field.id} key={field.id}>{field.label}</option>)}</select></label>
             {dependency && <label>Equals value<input {...register('equals')} /></label>}
             {configurationError && <span role="alert">{configurationError}</span>}
@@ -231,10 +302,23 @@ export default function FormDesigner() {
           </form>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
             <SortableContext items={fields.map((field) => field.id)} strategy={verticalListSortingStrategy}>
-              <div className="field-list">{fields.map((field, index) => <SortableField key={field.id} field={field} index={index} count={fields.length} onEdit={() => editField(field)} onRemove={() => removeField(field.id)} onMove={(direction) => moveField(index, index + direction)} />)}</div>
+              <div className="field-list" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+                event.preventDefault()
+                const type = event.dataTransfer.getData('form-field-type') as FieldDefinition['type']
+                if (!['text', 'number', 'select', 'checkbox', 'file', 'date'].includes(type)) return
+                const labels: Record<string, string> = { text: 'Text field', number: 'Number field', select: 'Dropdown', checkbox: 'Checkbox', file: 'File upload', date: 'Date' }
+                setFields((current) => [...current, { id: crypto.randomUUID(), label: labels[type] ?? 'Field', type, required: false }])
+                collaboration.changed()
+              }}>{fields.map((field, index) => <SortableField key={field.id} field={field} index={index} count={fields.length} onEdit={() => editField(field)} onRemove={() => removeField(field.id)} onMove={(direction) => moveField(index, index + direction)} />)}</div>
             </SortableContext>
           </DndContext>
         </section>
+        <aside className="logic-inspector">
+          <div className="panel-heading"><div><span className="section-kicker">PROPERTIES & LOGIC</span><h2>Inspector</h2></div></div>
+          <p>{editing ? 'Edit the selected field in the field settings.' : 'Select a field to edit its label and validation.'}</p>
+          <label>Selected field<select value={editing ?? ''} onChange={(event) => { const field = fields.find((item) => item.id === event.target.value); if (field) editField(field) }}><option value="">None</option>{fields.map((field) => <option key={field.id} value={field.id}>{field.label}</option>)}</select></label>
+          <label>Visual rules<select disabled><option>Configure in field settings</option></select></label>
+        </aside>
         <section className="lab-panel preview-panel">
           <div className="panel-heading"><div><span className="section-kicker">LIVE PREVIEW</span><h2>Try it out</h2></div><span className="live-badge"><i /> LIVE</span></div>
           {fields.length === 0 ? <div className="empty-state" role="status">Add a field to start building your form.</div> : <form className="preview-form" noValidate onSubmit={(event) => { void submitPreview((values) => {
@@ -287,8 +371,12 @@ export default function FormDesigner() {
           </div>
           {catalogMessage && <p className="catalog-message" role="status">{catalogMessage}</p>}
         </section>
-      </div>
+      </div>}
       <div className="lab-note"><span>BUILD NOTE</span><p>The form designer is loaded from a separately built remote. Its mount contract keeps its React root independent from the TanStack Router shell.</p></div>
     </main>
   )
+}
+
+export default function FormDesigner() {
+  return <FormDesignerStoreProvider><FormDesignerInner /></FormDesignerStoreProvider>
 }

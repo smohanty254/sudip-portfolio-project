@@ -1,7 +1,7 @@
 export type CatalogField = {
   id: string
   label: string
-  type: 'text' | 'email' | 'number' | 'select' | 'repeater' | 'computed'
+  type: 'text' | 'email' | 'number' | 'select' | 'checkbox' | 'file' | 'date' | 'repeater' | 'computed'
   required: boolean
   bind?: string
   options?: Array<{ label: string; value: string }>
