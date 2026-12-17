@@ -292,7 +292,6 @@ function FormDesignerInner() {
             <label>{fieldType === 'number' ? 'Minimum value' : 'Minimum length'}<input type="number" step={fieldType === 'number' ? 'any' : '1'} {...register('min')} /></label>
             <label>{fieldType === 'number' ? 'Maximum value' : 'Maximum length'}<input type="number" step={fieldType === 'number' ? 'any' : '1'} {...register('max')} /></label>
             <label>Parent question<select {...register('parentQuestionId')}><option value="">No parent</option>{fields.filter((field) => field.id !== editing).map((field) => <option value={field.id} key={field.id}>{field.label}</option>)}</select></label>
-            <label>Parent question<select {...register('parentQuestionId')}><option value="">No parent</option>{fields.filter((field) => field.id !== editing).map((field) => <option value={field.id} key={field.id}>{field.label}</option>)}</select></label>
             <label>Show when field<select {...register('dependency')}><option value="">Always visible</option>{fields.filter((field) => field.id !== editing).map((field) => <option value={field.id} key={field.id}>{field.label}</option>)}</select></label>
             {dependency && <label>Equals value<input {...register('equals')} /></label>}
             {configurationError && <span role="alert">{configurationError}</span>}
