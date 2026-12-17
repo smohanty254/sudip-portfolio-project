@@ -26,6 +26,7 @@ Shared files such as `package.json`, `package-lock.json`, and `shared/**` trigge
 
 GitHub repository variables:
 
+- `AZURE_DEPLOY_ENABLED=true`
 - `AZURE_SUBSCRIPTION_ID`
 - `AZURE_RESOURCE_GROUP`
 - `SONAR_ENABLED=true`, `SONAR_HOST_URL`, and `SONAR_PROJECT_KEY` for Sonar

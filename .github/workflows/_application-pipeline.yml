@@ -253,7 +253,7 @@ jobs:
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
       - name: Deploy Fastify Container App image
-        if: ${{ inputs.deploy_target == 'container-app' }}
+        if: ${{ inputs.deploy_target == 'container-app' && vars.AZURE_DEPLOY_ENABLED == 'true' }}
         run: |
           az deployment group create \
             --subscription '${{ vars.AZURE_SUBSCRIPTION_ID }}' \
@@ -263,7 +263,7 @@ jobs:
             --parameters @infra/main.parameters.json \
             --parameters containerImage='ghcr.io/${{ github.repository_owner }}/sudip-portfolio-api:${{ github.sha }}'
       - name: Deploy Express Container App image
-        if: ${{ inputs.deploy_target == 'express-container' }}
+        if: ${{ inputs.deploy_target == 'express-container' && vars.AZURE_DEPLOY_ENABLED == 'true' }}
         run: |
           az deployment group create \
             --subscription '${{ vars.AZURE_SUBSCRIPTION_ID }}' \
