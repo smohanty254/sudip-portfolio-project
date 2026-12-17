@@ -18,7 +18,7 @@ Shared files such as `package.json`, `package-lock.json`, and `shared/**` trigge
 2. **Validation** — app-specific lint, typecheck, and unit tests
 3. **Build** — app-specific build output
 4. **SAST** — CodeQL and Semgrep
-5. **Vendor scans** — optional Sonar, Synopsys, and Prisma Cloud Compute/Twistlock
+5. **Security scans** — free Trivy scan plus optional Sonar and Prisma Cloud Compute/Twistlock
 6. **Image build** — only for Container API components
 7. **Deployment** — static assets or the component-specific Container App/SWA deployment
 
@@ -30,7 +30,7 @@ GitHub repository variables:
 - `AZURE_SUBSCRIPTION_ID`
 - `AZURE_RESOURCE_GROUP`
 - `SONAR_ENABLED=true`, `SONAR_HOST_URL`, and `SONAR_PROJECT_KEY` for Sonar
-- `SYNOPSYS_ENABLED=true`, `SYNOPSYS_BLACK_DUCK_URL`, and `BLACK_DUCK_PROJECT_NAME` for Synopsys
+- No repository configuration is required for Trivy
 - `TWISTLOCK_ENABLED=true` and `PRISMA_TWISTLOCK_URL` for Prisma Cloud Compute
 
 GitHub repository secrets:
@@ -38,7 +38,6 @@ GitHub repository secrets:
 - `AZURE_CREDENTIALS`
 - `AZURE_STATIC_WEB_APPS_API_TOKEN_PURPLE_BUSH_02C5DFF0F`
 - `SONAR_TOKEN`
-- `SYNOPSYS_BLACK_DUCK_TOKEN`
 - `PRISMA_TWISTLOCK_USER`
 - `PRISMA_TWISTLOCK_PASSWORD`
 

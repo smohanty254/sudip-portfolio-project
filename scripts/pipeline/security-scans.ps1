@@ -1,5 +1,5 @@
 param(
-  [ValidateSet('sonar', 'synopsys', 'twistlock', 'all')]
+  [ValidateSet('sonar', 'trivy', 'twistlock', 'all')]
   [string]$Scanner = 'all'
 )
 
@@ -13,19 +13,12 @@ elseif ($Scanner -in @('sonar', 'all')) {
   Write-Warning 'Sonar scan skipped: SONAR_TOKEN or SONAR_HOST_URL is not configured.'
 }
 
-if ($Scanner -in @('synopsys', 'all') -and $env:SYNOPSYS_BLACK_DUCK_URL -and $env:SYNOPSYS_BLACK_DUCK_TOKEN) {
-  Write-Host 'Running Synopsys Black Duck Detect'
-  docker run --rm --network none `
-    -e BLACKDUCK_URL=$env:SYNOPSYS_BLACK_DUCK_URL `
-    -e BLACKDUCK_API_TOKEN=$env:SYNOPSYS_BLACK_DUCK_TOKEN `
-    -e DETECT_PROJECT_NAME=$env:BLACK_DUCK_PROJECT_NAME `
-    -v "${PWD}:/source" `
-    sig-repo.synopsys.com/synopsys-detect:latest `
-    --detect.project.name=$env:BLACK_DUCK_PROJECT_NAME `
-    --detect.source.path=/source
-}
-elseif ($Scanner -in @('synopsys', 'all')) {
-  Write-Warning 'Synopsys scan skipped: SYNOPSYS_BLACK_DUCK_URL or SYNOPSYS_BLACK_DUCK_TOKEN is not configured.'
+if ($Scanner -in @('trivy', 'all')) {
+  Write-Host 'Running Trivy filesystem scan'
+  docker run --rm `
+    -v "${PWD}:/work" `
+    -w /work `
+    aquasec/trivy:0.62.1 fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 .
 }
 
 if ($Scanner -in @('twistlock', 'all') -and $env:PRISMA_TWISTLOCK_URL -and $env:PRISMA_TWISTLOCK_USER -and $env:PRISMA_TWISTLOCK_PASSWORD) {

@@ -119,22 +119,20 @@ jobs:
         continue-on-error: true
       - run: npx --yes sonar-scanner -Dsonar.host.url=${{ vars.SONAR_HOST_URL }} -Dsonar.token=${{ secrets.SONAR_TOKEN }} -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
 
-  synopsys:
-    name: Scan / Synopsys Black Duck
+  trivy:
+    name: Scan / Trivy
     needs: build
-    if: ${{ vars.SYNOPSYS_ENABLED == 'true' && vars.SYNOPSYS_BLACK_DUCK_URL != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          docker run --rm --network none \
-            -e BLACKDUCK_URL='${{ vars.SYNOPSYS_BLACK_DUCK_URL }}' \
-            -e BLACKDUCK_API_TOKEN='${{ secrets.SYNOPSYS_BLACK_DUCK_TOKEN }}' \
-            -e DETECT_PROJECT_NAME='${{ vars.BLACK_DUCK_PROJECT_NAME || github.event.repository.name }}' \
-            -v "$GITHUB_WORKSPACE:/source" \
-            sig-repo.synopsys.com/synopsys-detect:latest \
-            --detect.project.name='${{ vars.BLACK_DUCK_PROJECT_NAME || github.event.repository.name }}' \
-            --detect.source.path=/source
+      - uses: aquasecurity/trivy-action@0.31.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          format: table
+          exit-code: 1
+          severity: HIGH,CRITICAL
 
   build:
     name: Build
