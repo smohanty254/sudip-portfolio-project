@@ -9,6 +9,7 @@ import { validateFieldLabel } from './field-validation'
 import { hasCircularVisibility, isFieldVisible, parseBounds } from './form-rules'
 import type { FieldDefinition, FieldType } from './form-rules'
 import { useCollaboration } from './use-collaboration'
+import { saveFormToCatalog, setActiveInventoryForm } from '../../shared/form-catalog'
 
 type FieldSettings = {
   label: string
@@ -48,6 +49,7 @@ export default function FormDesigner() {
     { id: 'email', label: 'Work email', type: 'email', required: true },
   ])
   const [submitted, setSubmitted] = useState<Record<string, string> | null>(null)
+  const [catalogMessage, setCatalogMessage] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
   const [configurationError, setConfigurationError] = useState('')
   const collaboration = useCollaboration(setFields)
@@ -145,6 +147,42 @@ export default function FormDesigner() {
 
   const visibleFields = fields.filter((field) => isFieldVisible(field, fields, previewValues))
 
+  function publishToInventory() {
+    const now = new Date().toISOString()
+    const form = {
+      formId: 'order_intake_v1',
+      title: 'Order & Customer Intake',
+      version: 3,
+      updatedAt: now,
+      fields: fields.map((field) => ({
+        id: field.id,
+        label: field.label,
+        type: field.type,
+        required: field.required,
+        bind: field.id,
+      })),
+    }
+    saveFormToCatalog(form)
+    setActiveInventoryForm(form.formId)
+    setCatalogMessage('Saved. This form is now available in the Inventory application.')
+  }
+
+  function exportSchema() {
+    const schema = {
+      formId: 'order_intake_v1',
+      version: 3,
+      settings: { submitEndpoint: '/api/orders', draftStorage: 'local+server' },
+      fields,
+    }
+    const blob = new Blob([JSON.stringify(schema, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = 'order-intake-form.json'
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+
   return (
     <main id="form-designer-main" className="inner-page">
       <a className="skip-link" href="#form-designer-controls">Skip to form designer controls</a>
@@ -231,6 +269,11 @@ export default function FormDesigner() {
             </div>
           </form>}
           {submitted && <div className="submission-result" role="status" aria-live="polite" aria-atomic="true"><span>FORM SUBMITTED</span><pre>{JSON.stringify(submitted, null, 2)}</pre></div>}
+          <div className="preview-actions catalog-actions">
+            <Button type="button" variant="outlined" disableElevation className="mui-button" onClick={publishToInventory}>Use in Inventory</Button>
+            <Button type="button" variant="text" disableElevation className="mui-button" onClick={exportSchema}>Export JSON</Button>
+          </div>
+          {catalogMessage && <p className="catalog-message" role="status">{catalogMessage}</p>}
         </section>
       </div>
       <div className="lab-note"><span>BUILD NOTE</span><p>The form designer is loaded from a separately built remote. Its mount contract keeps its React root independent from the TanStack Router shell.</p></div>

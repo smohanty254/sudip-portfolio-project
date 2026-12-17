@@ -3,7 +3,7 @@
  */
 import React from 'react'
 import { TextEncoder } from 'node:util'
-import { expect, jest, test } from '@jest/globals'
+import { beforeEach, expect, jest, test } from '@jest/globals'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 jest.unstable_mockModule('../src/FormDesignerRemote', () => ({ default: () => null }))
@@ -12,6 +12,8 @@ jest.unstable_mockModule('ag-grid-react', () => ({
   AgGridReact: ({ rowData }: { rowData: { name: string }[] }) =>
     React.createElement('div', null, rowData.map((item) => React.createElement('span', { key: item.name }, item.name))),
 }))
+
+beforeEach(() => localStorage.clear())
 
 test('reports inventory errors and retries a failed write', async () => {
   const originalFetch = globalThis.fetch
@@ -56,6 +58,54 @@ test('reports inventory errors and retries a failed write', async () => {
   } finally {
     cleanup()
     scroll.mockRestore()
+    globalThis.fetch = originalFetch
+    if (encoder) Object.defineProperty(globalThis, 'TextEncoder', encoder)
+    else Reflect.deleteProperty(globalThis, 'TextEncoder')
+    if (timeout) Object.defineProperty(AbortSignal, 'timeout', timeout)
+    else Reflect.deleteProperty(AbortSignal, 'timeout')
+    if (any) Object.defineProperty(AbortSignal, 'any', any)
+    else Reflect.deleteProperty(AbortSignal, 'any')
+  }
+}, 60000)
+
+test('displays a form created in the form designer in inventory', async () => {
+  const originalFetch = globalThis.fetch
+  const encoder = Object.getOwnPropertyDescriptor(globalThis, 'TextEncoder')
+  const scroll = jest.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  const timeout = Object.getOwnPropertyDescriptor(AbortSignal, 'timeout')
+  const any = Object.getOwnPropertyDescriptor(AbortSignal, 'any')
+  Object.defineProperty(globalThis, 'TextEncoder', { configurable: true, value: TextEncoder })
+  Object.defineProperty(AbortSignal, 'timeout', { configurable: true, value: () => new AbortController().signal })
+  Object.defineProperty(AbortSignal, 'any', { configurable: true, value: (signals: AbortSignal[]) => signals[0] })
+  localStorage.setItem('sudip-form-catalog-v1', JSON.stringify([{
+    formId: 'order_intake_v1', title: 'Order & Customer Intake', version: 3, updatedAt: new Date().toISOString(),
+    fields: [
+      { id: 'customer_name', label: 'Customer name', type: 'text', required: true },
+      { id: 'customer_type', label: 'Customer type', type: 'select', required: true, options: [{ label: 'Individual', value: 'individual' }] },
+    ],
+  }]))
+  localStorage.setItem('sudip-inventory-form-id', 'order_intake_v1')
+  globalThis.fetch = jest.fn<typeof fetch>().mockImplementation(async (input) => {
+    const url = String(input)
+    if (url === '/api/health') return { ok: true, json: async () => ({ status: 'ok' }) } as Response
+    if (url === '/api/settings') return { ok: true, json: async () => ({ queryTimeoutMs: 3000 }) } as Response
+    if (url === '/api/inventory/settings') return { ok: true, json: async () => ({ writesEnabled: true }) } as Response
+    if (url === '/api/inventory') return { ok: true, json: async () => [] } as Response
+    return { ok: true, json: async () => [] } as Response
+  })
+  try {
+    window.history.replaceState({}, '', '/inventory')
+    const { default: App } = await import('../src/App')
+    render(React.createElement(App))
+    expect(await screen.findByRole('heading', { name: 'Order & Customer Intake' })).toBeTruthy()
+    fireEvent.change(screen.getByLabelText(/Customer name/), { target: { value: 'Acme Ltd' } })
+    fireEvent.change(screen.getByLabelText(/Customer type/), { target: { value: 'individual' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Use form values' }))
+    await waitFor(() => expect((screen.getByLabelText('Item name') as HTMLInputElement).value).toBe('Acme Ltd'))
+  } finally {
+    cleanup()
+    scroll.mockRestore()
+    localStorage.clear()
     globalThis.fetch = originalFetch
     if (encoder) Object.defineProperty(globalThis, 'TextEncoder', encoder)
     else Reflect.deleteProperty(globalThis, 'TextEncoder')

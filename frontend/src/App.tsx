@@ -9,6 +9,7 @@ import { parseInventorySettings } from './inventory-settings'
 import { fetchWithTimeout, useAppSettings } from './settings'
 import SettingsPage from './SettingsPage'
 import PortfolioChat from './PortfolioChat'
+import { getActiveInventoryForm } from '../../shared/form-catalog'
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Link,
@@ -239,6 +240,8 @@ const inventoryColumns: ColDef<InventoryItem>[] = [
 ]
 
 function InventoryPage() {
+  const [activeForm, setActiveForm] = useState(() => getActiveInventoryForm())
+  const [formValues, setFormValues] = useState<Record<string, string>>({})
   const [mutationError, setMutationError] = useState('')
   const settings = useAppSettings()
   const queryClient = useQueryClient()
@@ -287,10 +290,34 @@ function InventoryPage() {
 
   const lowStock = items.filter((item) => item.stock < 10).length
 
+  function refreshActiveForm() {
+    setActiveForm(getActiveInventoryForm())
+  }
+
+  function submitDesignedForm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const requiredFields = activeForm?.fields.filter((field) => field.required) ?? []
+    const missing = requiredFields.find((field) => !formValues[field.id]?.trim())
+    if (missing) {
+      setMutationError(`${missing.label} is required.`)
+      return
+    }
+    const labelField = activeForm?.fields.find((field) => field.type === 'text')
+    const name = labelField ? formValues[labelField.id]?.trim() : 'Designed form item'
+    if (!name) {
+      setMutationError('Complete the form before adding inventory.')
+      return
+    }
+    setName(name)
+    setCategory(activeForm?.title ?? 'Designed form')
+    setStock('10')
+    setMutationError('Designed form values are ready. Review the inventory fields, then add the item.')
+  }
+
   return <div className="inner-page">
-    <PageIntro eyebrow="INTERACTIVE LAB / 02" title={<>Operations, at a<br /><em>glance.</em></>} description="A working inventory screen backed by PostgreSQL, Fastify REST endpoints, and an AG Grid data table." />
+    <PageIntro eyebrow="INTERACTIVE LAB / 02" title={<>Operations, at a<br /><em>glance.</em></>} description="A working inventory screen backed by PostgreSQL, Fastify REST endpoints, and forms created in the form designer." />
     <div className="inventory-toolbar">
-      <div className="inventory-metrics"><div><strong>{items.length}</strong><small>CATALOG ITEMS</small></div><div><strong>{lowStock}</strong><small>NEEDS ATTENTION</small></div><div><strong>PostgreSQL</strong><small>DATA STORE</small></div></div>
+      <div className="inventory-metrics"><div><strong>{items.length}</strong><small>CATALOG ITEMS</small></div><div><strong>{lowStock}</strong><small>NEEDS ATTENTION</small></div><div><strong>{activeForm ? activeForm.title : 'PostgreSQL'}</strong><small>{activeForm ? 'ACTIVE FORM' : 'DATA STORE'}</small></div></div>
       {writesEnabled ? <form className="add-item-form" onSubmit={(event) => { void addItem(event) }}>
         <input aria-label="Item name" value={name} onChange={(event) => setName(event.target.value)} placeholder="New item name" required />
         <input aria-label="Category" value={category} onChange={(event) => setCategory(event.target.value)} placeholder="Category" required />
@@ -298,6 +325,16 @@ function InventoryPage() {
         <Button type="submit" variant="contained" disableElevation className="mui-button">Add item <span>＋</span></Button>
       </form> : writesEnabled === false ? <p>Inventory is read-only.</p> : null}
     </div>
+    {activeForm && <section className="designed-form-panel" aria-labelledby="designed-form-title">
+      <div className="grid-heading"><div><span className="section-kicker">FORM DESIGNER</span><h2 id="designed-form-title">{activeForm.title}</h2></div><button type="button" onClick={refreshActiveForm}>Refresh form</button></div>
+      <form className="designer-form" onSubmit={submitDesignedForm}>
+        {activeForm.fields.map((field) => <label key={field.id} htmlFor={`inventory-${field.id}`}>
+          {field.label}{field.required && <span className="required-star" aria-hidden="true"> *</span>}
+          {field.type === 'select' ? <select id={`inventory-${field.id}`} required={field.required} value={formValues[field.id] ?? ''} onChange={(event) => setFormValues((current) => ({ ...current, [field.id]: event.target.value }))}><option value="">Choose {field.label}</option>{field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : <input id={`inventory-${field.id}`} type={field.type === 'computed' ? 'text' : field.type} required={field.required} disabled={field.type === 'computed'} value={formValues[field.id] ?? ''} onChange={(event) => setFormValues((current) => ({ ...current, [field.id]: event.target.value }))} />}
+        </label>)}
+        <button className="mui-button" type="submit">Use form values</button>
+      </form>
+    </section>}
     {error && <div className="error-banner" role="alert"><strong>API error</strong><span>{error}. Start PostgreSQL and the Fastify API, then refresh.</span><button type="button" onClick={() => { setMutationError(''); void settings.refetch(); if (settings.data) void inventory.refetch() }}>Retry</button></div>}
     <section className={`grid-panel${compact ? ' grid-compact' : ''}`}>
       <div className="grid-heading"><div><span className="section-kicker">LIVE DATA</span><h2>Inventory catalog</h2></div><span className="grid-records">{loading ? 'LOADING…' : `${items.length} RECORDS`}</span></div>
