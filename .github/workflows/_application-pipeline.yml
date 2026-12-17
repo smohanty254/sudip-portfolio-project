@@ -175,7 +175,7 @@ jobs:
 
   image-build:
     name: Image build
-    needs: [build, sonar, synopsys]
+    needs: [build]
     if: ${{ inputs.deploy_target == 'container-app' || inputs.deploy_target == 'express-container' }}
     runs-on: ubuntu-latest
     steps:
