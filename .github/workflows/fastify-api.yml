@@ -5,22 +5,18 @@ on:
     branches: [main]
     paths:
       - 'services/api-fastify/**'
-      - 'services/api-fastify/Dockerfile'
       - 'infra/**'
       - 'package.json'
       - 'package-lock.json'
-      - 'shared/**'
       - '.github/workflows/fastify-api.yml'
       - '.github/workflows/_application-pipeline.yml'
   pull_request:
     branches: [main]
     paths:
       - 'services/api-fastify/**'
-      - 'services/api-fastify/Dockerfile'
       - 'infra/**'
       - 'package.json'
       - 'package-lock.json'
-      - 'shared/**'
       - '.github/workflows/fastify-api.yml'
       - '.github/workflows/_application-pipeline.yml'
   workflow_dispatch:

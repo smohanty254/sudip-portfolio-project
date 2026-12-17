@@ -5,7 +5,9 @@ on:
     branches: [main]
     paths:
       - 'frontend-form-designer/**'
-      - 'shared/**'
+      - 'shared/form-catalog.ts'
+      - 'shared/mui-theme.ts'
+      - 'shared/styles.css'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/form-designer.yml'
@@ -14,7 +16,9 @@ on:
     branches: [main]
     paths:
       - 'frontend-form-designer/**'
-      - 'shared/**'
+      - 'shared/form-catalog.ts'
+      - 'shared/mui-theme.ts'
+      - 'shared/styles.css'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/form-designer.yml'

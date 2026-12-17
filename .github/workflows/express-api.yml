@@ -8,7 +8,6 @@ on:
       - 'infra/**'
       - 'package.json'
       - 'package-lock.json'
-      - 'shared/**'
       - '.github/workflows/express-api.yml'
       - '.github/workflows/_application-pipeline.yml'
   pull_request:
@@ -18,7 +17,6 @@ on:
       - 'infra/**'
       - 'package.json'
       - 'package-lock.json'
-      - 'shared/**'
       - '.github/workflows/express-api.yml'
       - '.github/workflows/_application-pipeline.yml'
   workflow_dispatch:
