@@ -9,7 +9,7 @@ import { parseInventorySettings } from './inventory-settings'
 import { fetchWithTimeout, useAppSettings } from './settings'
 import SettingsPage from './SettingsPage'
 import PortfolioChat from './PortfolioChat'
-import { getActiveInventoryForm } from '../../shared/form-catalog'
+import { getActiveInventoryForm, type CatalogForm } from '../../shared/form-catalog'
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Link,
@@ -240,7 +240,7 @@ const inventoryColumns: ColDef<InventoryItem>[] = [
 ]
 
 function InventoryPage() {
-  const [activeForm, setActiveForm] = useState(() => getActiveInventoryForm())
+  const [activeForm, setActiveForm] = useState<CatalogForm | null>(() => getActiveInventoryForm())
   const [formValues, setFormValues] = useState<Record<string, string>>({})
   const [mutationError, setMutationError] = useState('')
   const settings = useAppSettings()
@@ -290,11 +290,24 @@ function InventoryPage() {
 
   const lowStock = items.filter((item) => item.stock < 10).length
 
-  function refreshActiveForm() {
-    setActiveForm(getActiveInventoryForm())
+  async function refreshActiveForm() {
+    try {
+      const response = await fetchWithTimeout('/api/forms/active', 10000)
+      const form = await response.json() as unknown
+      if (form && typeof form === 'object' && 'formId' in form && 'fields' in form && Array.isArray(form.fields)) {
+        setActiveForm(form as CatalogForm)
+      }
+      else setActiveForm(getActiveInventoryForm())
+    } catch {
+      setActiveForm(getActiveInventoryForm())
+    }
   }
 
-  function submitDesignedForm(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    void refreshActiveForm()
+  }, [])
+
+  async function submitDesignedForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const requiredFields = activeForm?.fields.filter((field) => field.required) ?? []
     const missing = requiredFields.find((field) => !formValues[field.id]?.trim())
@@ -306,6 +319,18 @@ function InventoryPage() {
     const name = labelField ? formValues[labelField.id]?.trim() : 'Designed form item'
     if (!name) {
       setMutationError('Complete the form before adding inventory.')
+      return
+    }
+    try {
+      if (activeForm) {
+        await fetchWithTimeout('/api/forms/submissions', 10000, undefined, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ formId: activeForm.formId, values: formValues }),
+        })
+      }
+    } catch {
+      setMutationError('The form values could not be saved to the database. They are still available to review below.')
       return
     }
     setName(name)

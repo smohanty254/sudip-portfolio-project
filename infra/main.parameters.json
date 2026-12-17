@@ -11,6 +11,9 @@
     "containerImage": {
       "value": "ghcr.io/smohanty254/sudip-portfolio-api:416ab214173c97c91373415afaa5ce21fc36d4e5@sha256:e0e9356aa8f3c4a1eabcc43f1b422d68cf1746610a24fd9e6147baa8123f657f"
     },
+    "databaseUrl": {
+      "value": ""
+    },
     "expressContainerImage": {
       "value": "mcr.microsoft.com/k8se/quickstart:latest"
     },

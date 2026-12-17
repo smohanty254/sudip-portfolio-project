@@ -12,6 +12,10 @@ param containerImage string = 'mcr.microsoft.com/k8se/quickstart:latest'
 @description('Container image used for the Express compatibility API.')
 param expressContainerImage string = 'mcr.microsoft.com/k8se/quickstart:latest'
 
+@secure()
+@description('External PostgreSQL connection URL for form and inventory persistence.')
+param databaseUrl string = ''
+
 @description('App Onboard session ID.')
 param sessionId string = 'af6fc8c0-ccd7-4cce-957f-cfb1debdc0d4'
 
@@ -27,10 +31,82 @@ var tags = {
   'app-onboard-skill': 'true'
 }
 
+resource cosmosAccount 'Microsoft.DocumentDB/databaseAccounts@2024-11-15' = {
+  name: 'cosmos-sudipfullstack-dev-af6f04'
+  location: location
+  tags: tags
+  kind: 'GlobalDocumentDB'
+  properties: {
+    databaseAccountOfferType: 'Standard'
+    enableFreeTier: true
+    consistencyPolicy: {
+      defaultConsistencyLevel: 'Session'
+    }
+    locations: [
+      {
+        locationName: location
+        failoverPriority: 0
+        isZoneRedundant: false
+      }
+    ]
+  }
+}
+
+resource cosmosDatabase 'Microsoft.DocumentDB/databaseAccounts/sqlDatabases@2024-11-15' = {
+  parent: cosmosAccount
+  name: 'portfolio'
+  properties: {
+    resource: {
+      id: 'portfolio'
+    }
+    options: {
+      throughput: 1000
+    }
+  }
+}
+
+resource formsContainer 'Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers@2024-11-15' = {
+  parent: cosmosDatabase
+  name: 'forms'
+  properties: {
+    resource: {
+      id: 'forms'
+      partitionKey: {
+        paths: ['/formId']
+        kind: 'Hash'
+      }
+    }
+  }
+}
+
+resource formSubmissionsContainer 'Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers@2024-11-15' = {
+  parent: cosmosDatabase
+  name: 'form_submissions'
+  properties: {
+    resource: {
+      id: 'form_submissions'
+      partitionKey: {
+        paths: ['/formId']
+        kind: 'Hash'
+      }
+    }
+  }
+}
+
 resource managedIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' = {
   name: 'id-sudipfullstack-dev-af6f04'
   location: location
   tags: tags
+}
+
+resource cosmosRoleAssignment 'Microsoft.DocumentDB/databaseAccounts/sqlRoleAssignments@2024-11-15' = {
+  parent: cosmosAccount
+  name: guid(cosmosAccount.id, managedIdentity.id, '00000000-0000-0000-0000-000000000002')
+  properties: {
+    principalId: managedIdentity.properties.principalId
+    roleDefinitionId: '${cosmosAccount.id}/sqlRoleDefinitions/00000000-0000-0000-0000-000000000002'
+    scope: cosmosAccount.id
+  }
 }
 
 resource existingContainerEnvironment 'Microsoft.App/managedEnvironments@2025-01-01' existing = {
@@ -71,6 +147,8 @@ resource containerApp 'Microsoft.App/containerApps@2025-01-01' = {
             { name: 'PORT', value: '4000' }
             { name: 'INVENTORY_WRITES_ENABLED', value: 'false' }
             { name: 'ALLOWED_ORIGINS', value: 'https://gray-pond-02974550f.8.azurestaticapps.net' }
+            { name: 'DATABASE_URL', value: databaseUrl }
+            { name: 'COSMOS_ENDPOINT', value: cosmosAccount.properties.documentEndpoint }
           ]
           probes: [
             {
@@ -94,7 +172,7 @@ resource containerApp 'Microsoft.App/containerApps@2025-01-01' = {
 }
 
 resource expressContainerApp 'Microsoft.App/containerApps@2025-01-01' = {
-  name: 'ca-express-sudipfullstack-dev-af6f04'
+  name: 'ca-express-af6f04'
   location: location
   tags: tags
   properties: {
@@ -146,3 +224,4 @@ output containerAppFqdn string = containerApp.properties.configuration.ingress.f
 output managedIdentityId string = managedIdentity.id
 output expressContainerAppName string = expressContainerApp.name
 output expressContainerAppFqdn string = expressContainerApp.properties.configuration.ingress.fqdn
+output cosmosEndpoint string = cosmosAccount.properties.documentEndpoint

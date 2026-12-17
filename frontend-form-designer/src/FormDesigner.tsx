@@ -147,7 +147,7 @@ export default function FormDesigner() {
 
   const visibleFields = fields.filter((field) => isFieldVisible(field, fields, previewValues))
 
-  function publishToInventory() {
+  async function publishToInventory() {
     const now = new Date().toISOString()
     const form = {
       formId: 'order_intake_v1',
@@ -164,7 +164,19 @@ export default function FormDesigner() {
     }
     saveFormToCatalog(form)
     setActiveInventoryForm(form.formId)
-    setCatalogMessage('Saved. This form is now available in the Inventory application.')
+    try {
+      const env = (import.meta as ImportMeta & { env?: { VITE_API_BASE_URL?: string } }).env
+      const apiBase = env?.VITE_API_BASE_URL?.replace(/\/$/, '') ?? ''
+      const response = await fetch(`${apiBase}/api/forms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      })
+      if (!response.ok) throw new Error(`Form save failed (${response.status})`)
+      setCatalogMessage('Saved. This form is now available in the Inventory application.')
+    } catch (error) {
+      setCatalogMessage(error instanceof Error ? `${error.message} Saved locally for this browser.` : 'Saved locally for this browser.')
+    }
   }
 
   function exportSchema() {

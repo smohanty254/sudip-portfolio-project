@@ -1,6 +1,8 @@
 import { Body, Controller, Get, Headers, Inject, Post, Put } from '@nestjs/common'
 import type { createAdminAuthorizer } from './admin-auth.js'
 import { InventoryService } from './inventory-service.js'
+import { FormService } from './form-service.js'
+import { BadRequestException } from '@nestjs/common'
 
 export const skills = [
   { area: 'Frontend', technologies: ['React', 'TypeScript', 'TanStack Router', 'Microfrontends', 'React Hook Form', 'AG Grid'] },
@@ -14,6 +16,7 @@ export class ApiController {
   constructor(
     @Inject(InventoryService) private readonly inventory: InventoryService,
     @Inject('ADMIN_AUTHORIZER') private readonly authorizeAdmin: ReturnType<typeof createAdminAuthorizer>,
+    @Inject(FormService) private readonly forms: FormService,
   ) {}
 
   @Get('health')
@@ -44,6 +47,34 @@ export class ApiController {
   @Get('settings')
   getSettings() {
     return this.inventory.getSettings()
+  }
+
+  @Get('forms')
+  getForms() {
+    return this.forms.listForms()
+  }
+
+  @Get('forms/active')
+  getActiveForm() {
+    return this.forms.getActiveForm()
+  }
+
+  @Post('forms')
+  async saveForm(@Body() body: unknown) {
+    try {
+      return await this.forms.saveForm(body)
+    } catch (error) {
+      throw new BadRequestException(error instanceof Error ? error.message : 'Invalid form definition')
+    }
+  }
+
+  @Post('forms/submissions')
+  async submitForm(@Body() body: unknown) {
+    try {
+      return await this.forms.submitForm(body)
+    } catch (error) {
+      throw new BadRequestException(error instanceof Error ? error.message : 'Invalid form submission')
+    }
   }
 
   @Put('settings')

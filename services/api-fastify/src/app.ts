@@ -7,6 +7,7 @@ import pg from 'pg'
 import { connectInventoryCache } from './inventory-cache.js'
 import { createAdminAuthorizer } from './admin-auth.js'
 import { InventoryService } from './inventory-service.js'
+import { FormService } from './form-service.js'
 import { ApiController, skills } from './api-controller.js'
 import { ChatController } from './chat-controller.js'
 import { PortfolioChat } from './portfolio-chat.js'
@@ -43,6 +44,7 @@ export async function createApp(pool = new pg.Pool({
     controllers: [ApiController, ChatController],
     providers: [
       InventoryService,
+      FormService,
       PortfolioChat,
       CollaborationLifecycle,
       { provide: 'DATABASE_POOL', useValue: pool },
