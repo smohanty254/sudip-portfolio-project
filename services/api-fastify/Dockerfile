@@ -1,4 +1,4 @@
-# Fastify runtime image
+# Fastify runtime image with Cosmos managed identity
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
 COPY . .
