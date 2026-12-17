@@ -1,0 +1,44 @@
+name: SAST autofix
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  autofix:
+    name: Generate safe autofix changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref }}
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Apply deterministic lint fixes
+        run: npx oxlint --fix
+      - name: Apply Semgrep autofix rules
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/src" \
+            -w /src \
+            returntocorp/semgrep:latest \
+            semgrep --config p/javascript --config p/security-audit --autofix --metrics=off /src
+      - name: Create autofix pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: 'chore: apply SAST autofixes'
+          title: 'Apply SAST and lint autofixes'
+          body: |
+            This PR contains reviewable automated fixes for lint and Semgrep SAST findings.
+            Human review is required before merge; no security finding is suppressed automatically.
+          branch: sast-autofix/${{ github.sha }}
+          delete-branch: true

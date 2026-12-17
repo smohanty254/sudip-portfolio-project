@@ -1,14 +1,6 @@
 name: Publish Fastify API container
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - services/api-fastify/**
-      - package.json
-      - package-lock.json
-      - .github/workflows/api-fastify-container.yml
   workflow_dispatch:
 
 permissions:

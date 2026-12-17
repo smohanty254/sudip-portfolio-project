@@ -1,15 +1,6 @@
 name: Azure Static Web Apps CI/CD
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - frontend/**
-      - frontend-form-designer/**
-      - package.json
-      - package-lock.json
-      - .github/workflows/azure-static-web-apps-purple-bush-02c5dff0f.yml
   pull_request:
     types: [opened, synchronize, reopened, closed]
     branches:

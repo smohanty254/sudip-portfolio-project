@@ -1,0 +1,231 @@
+name: Release pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  security-events: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: Install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+  validation:
+    name: Validation / ${{ matrix.check }}
+    needs: install
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [lint, typecheck, unit-test]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run ${{ matrix.check }}
+
+  build:
+    name: Build
+    needs: validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: |
+          mkdir -p frontend/dist/form-designer
+          cp -R frontend-form-designer/dist/. frontend/dist/form-designer/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  sast:
+    name: SAST / CodeQL
+    needs: install
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+      - uses: github/codeql-action/analyze@v3
+      - name: Semgrep SAST scan
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/src" \
+            -w /src \
+            returntocorp/semgrep:latest \
+            semgrep --config p/javascript --config p/security-audit --error --metrics=off /src
+
+  sonar:
+    name: Scan / Sonar
+    needs: validation
+    runs-on: ubuntu-latest
+    if: ${{ vars.SONAR_HOST_URL != '' && secrets.SONAR_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run coverage
+        continue-on-error: true
+      - run: npx --yes sonar-scanner -Dsonar.host.url=${{ vars.SONAR_HOST_URL }} -Dsonar.token=${{ secrets.SONAR_TOKEN }} -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+
+  synopsys:
+    name: Scan / Synopsys Black Duck
+    needs: build
+    runs-on: ubuntu-latest
+    if: ${{ vars.SYNOPSYS_BLACK_DUCK_URL != '' && secrets.SYNOPSYS_BLACK_DUCK_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          docker run --rm --network none \
+            -e BLACKDUCK_URL='${{ vars.SYNOPSYS_BLACK_DUCK_URL }}' \
+            -e BLACKDUCK_API_TOKEN='${{ secrets.SYNOPSYS_BLACK_DUCK_TOKEN }}' \
+            -e DETECT_PROJECT_NAME='${{ vars.BLACK_DUCK_PROJECT_NAME || github.event.repository.name }}' \
+            -v "$GITHUB_WORKSPACE:/source" \
+            sig-repo.synopsys.com/synopsys-detect:latest \
+            --detect.project.name='${{ vars.BLACK_DUCK_PROJECT_NAME || github.event.repository.name }}' \
+            --detect.source.path=/source
+
+  scan-gate:
+    name: Scan gate
+    needs: [sonar, synopsys, twistlock]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify scan jobs
+        run: |
+          if [ "${{ needs.sonar.result }}" = "failure" ] || [ "${{ needs.synopsys.result }}" = "failure" ] || [ "${{ needs.twistlock.result }}" = "failure" ]; then
+            echo "A configured security scan failed."
+            exit 1
+          fi
+
+  image:
+    name: Image build
+    needs: [build, sast, sonar, synopsys]
+    if: ${{ always() && needs.build.result == 'success' && needs.sast.result == 'success' && needs.sonar.result != 'failure' && needs.synopsys.result != 'failure' }}
+    runs-on: ubuntu-latest
+    outputs:
+      image: ghcr.io/${{ github.repository_owner }}/sudip-portfolio-api
+      tag: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/api-fastify/Dockerfile
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/sudip-portfolio-api:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/sudip-portfolio-api:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  twistlock:
+    name: Scan / Prisma Cloud Compute
+    needs: image
+    runs-on: ubuntu-latest
+    if: ${{ vars.PRISMA_TWISTLOCK_URL != '' && secrets.PRISMA_TWISTLOCK_USER != '' && secrets.PRISMA_TWISTLOCK_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          docker run --rm \
+            -e PRISMA_TWISTLOCK_URL='${{ vars.PRISMA_TWISTLOCK_URL }}' \
+            -e PRISMA_TWISTLOCK_USER='${{ secrets.PRISMA_TWISTLOCK_USER }}' \
+            -e PRISMA_TWISTLOCK_PASSWORD='${{ secrets.PRISMA_TWISTLOCK_PASSWORD }}' \
+            ghcr.io/paloaltonetworks/pc-scan:latest \
+            scan --image ghcr.io/${{ github.repository_owner }}/sudip-portfolio-api:${{ github.sha }}
+
+  deploy:
+    name: Deploy
+    needs: [build, image, sast, scan-gate]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://gray-pond-02974550f.8.azurestaticapps.net
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: |
+          mkdir -p frontend/dist/form-designer
+          cp -R frontend-form-designer/dist/. frontend/dist/form-designer/
+      - uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_PURPLE_BUSH_02C5DFF0F }}
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          action: upload
+          app_location: frontend/dist
+          output_location: ""
+          skip_app_build: true
+      - uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+      - run: |
+          az deployment group create \
+            --subscription '${{ vars.AZURE_SUBSCRIPTION_ID }}' \
+            --resource-group '${{ vars.AZURE_RESOURCE_GROUP }}' \
+            --name app-onboard-deploy-${GITHUB_SHA::8} \
+            --template-file infra/main.bicep \
+            --parameters @infra/main.parameters.json \
+            --parameters containerImage='ghcr.io/${{ github.repository_owner }}/sudip-portfolio-api:${{ github.sha }}'

@@ -1,19 +1,124 @@
 trigger:
   - main
 
+pr:
+  - main
+
 pool:
   vmImage: ubuntu-latest
 
-steps:
-  - task: UseNode@1
-    inputs:
-      version: 22.x
-    displayName: Use Node.js 22
-  - script: npm ci
-    displayName: Install dependencies
-  - script: npm run lint
-    displayName: Lint
-  - script: npm run build
-    displayName: Build workspaces
-  - script: npm test
-    displayName: Test API
+stages:
+  - stage: Install
+    displayName: Install
+    jobs:
+      - job: InstallDependencies
+        steps:
+          - script: |
+              node --version
+              npm --version
+              npm ci
+
+  - stage: Validation
+    displayName: Validation
+    dependsOn: Install
+    jobs:
+      - job: Lint
+        steps:
+          - script: |
+              node --version
+              npm ci
+          - script: npm run lint
+      - job: Typecheck
+        steps:
+          - script: |
+              node --version
+              npm ci
+          - script: npm run typecheck
+      - job: UnitTest
+        steps:
+          - script: |
+              node --version
+              npm ci
+          - script: npm run test:unit
+
+  - stage: Build
+    displayName: Build
+    dependsOn: Validation
+    jobs:
+      - job: BuildWorkspaces
+        steps:
+          - script: |
+              node --version
+              npm ci
+          - script: npm run build
+
+  - stage: SAST
+    displayName: SAST and code scans
+    dependsOn: Validation
+    jobs:
+      - job: CodeScans
+        steps:
+          - script: |
+              node --version
+              npm ci
+          - script: npx oxlint --fix
+          - script: npm audit --audit-level=high
+          - script: docker run --rm -v "$(Build.SourcesDirectory):/src" -w /src returntocorp/semgrep:latest semgrep --config p/javascript --config p/security-audit --autofix --metrics=off /src
+          - pwsh: scripts/pipeline/security-scans.ps1
+            env:
+              SONAR_HOST_URL: $(SONAR_HOST_URL)
+              SONAR_TOKEN: $(SONAR_TOKEN)
+              SONAR_PROJECT_KEY: $(SONAR_PROJECT_KEY)
+              SYNOPSYS_BLACK_DUCK_URL: $(SYNOPSYS_BLACK_DUCK_URL)
+              SYNOPSYS_BLACK_DUCK_TOKEN: $(SYNOPSYS_BLACK_DUCK_TOKEN)
+              BLACK_DUCK_PROJECT_NAME: $(Build.Repository.Name)
+
+  - stage: ImageBuild
+    displayName: Image build and scan
+    dependsOn:
+      - Build
+      - SAST
+    condition: succeeded()
+    jobs:
+      - job: BuildImage
+        steps:
+          - script: |
+              docker build -t $(CONTAINER_IMAGE):$(Build.SourceVersion) -f services/api-fastify/Dockerfile .
+              docker tag $(CONTAINER_IMAGE):$(Build.SourceVersion) $(CONTAINER_IMAGE):latest
+          - pwsh: scripts/pipeline/security-scans.ps1 -Scanner twistlock
+            env:
+              PRISMA_TWISTLOCK_URL: $(PRISMA_TWISTLOCK_URL)
+              PRISMA_TWISTLOCK_USER: $(PRISMA_TWISTLOCK_USER)
+              PRISMA_TWISTLOCK_PASSWORD: $(PRISMA_TWISTLOCK_PASSWORD)
+              IMAGE_TO_SCAN: $(CONTAINER_IMAGE):$(Build.SourceVersion)
+          - script: |
+              echo $(CONTAINER_REGISTRY_PASSWORD) | docker login $(CONTAINER_REGISTRY) -u $(CONTAINER_REGISTRY_USERNAME) --password-stdin
+              docker push $(CONTAINER_IMAGE):$(Build.SourceVersion)
+              docker push $(CONTAINER_IMAGE):latest
+            condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+
+  - stage: Deployment
+    displayName: Deployment
+    dependsOn: ImageBuild
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: DeployProduction
+        environment: production
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - task: AzureCLI@2
+                  inputs:
+                    azureSubscription: $(AZURE_SERVICE_CONNECTION)
+                    scriptType: pscore
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      az deployment group create `
+                        --subscription '$(AZURE_SUBSCRIPTION_ID)' `
+                        --resource-group '$(AZURE_RESOURCE_GROUP)' `
+                        --name "app-onboard-$(Build.SourceVersion)" `
+                        --template-file infra/main.bicep `
+                        --parameters @infra/main.parameters.json `
+                        --parameters containerImage='$(CONTAINER_IMAGE):$(Build.SourceVersion)'
