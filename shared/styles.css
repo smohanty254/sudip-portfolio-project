@@ -368,6 +368,36 @@ textarea:focus-visible {
   align-items: start;
 }
 
+  .status-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--text-soft);
+}
+
+.status-banner strong {
+  color: var(--text);
+}
+
+.status-banner button {
+  margin-left: auto;
+}
+
+.status-banner-error {
+  border-color: rgba(255, 142, 145, 0.32);
+  background: rgba(255, 142, 145, 0.07);
+}
+
+.status-banner-success {
+  border-color: rgba(141, 231, 168, 0.32);
+  background: rgba(141, 231, 168, 0.07);
+}
+
 .lab-panel,
 .grid-panel {
   min-width: 0;

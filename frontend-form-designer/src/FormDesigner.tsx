@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Button } from '@mui/material'
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core'
 import type { DragEndEvent } from '@dnd-kit/core'
@@ -10,6 +10,7 @@ import { hasCircularVisibility, isFieldVisible, parseBounds } from './form-rules
 import type { FieldDefinition, FieldType } from './form-rules'
 import { useCollaboration } from './use-collaboration'
 import { saveFormToCatalog, setActiveInventoryForm } from '../../shared/form-catalog'
+import { secureFetch as fetchWithTimeout } from '../../shared/secure-fetch'
 import { FormDesignerStoreProvider, useFormDesignerStore } from './form-designer-store'
 import { WizardRunner } from './WizardRunner'
 import type { FormTemplate, FormQuestion } from './form-template'
@@ -27,7 +28,7 @@ type FieldSettings = {
 
 const emptySettings: FieldSettings = { label: '', type: 'text', required: false, min: '', max: '', dependency: '', equals: '', parentQuestionId: '' }
 
-function SortableField({ field, index, count, onEdit, onRemove, onMove }: {
+const SortableField = memo(function SortableField({ field, index, count, onEdit, onRemove, onMove }: {
   field: FieldDefinition
   index: number
   count: number
@@ -45,7 +46,7 @@ function SortableField({ field, index, count, onEdit, onRemove, onMove }: {
     <button type="button" aria-label={`Edit ${field.label}`} onClick={onEdit}>Edit</button>
     <button type="button" aria-label={`Remove ${field.label}`} onClick={onRemove}>×</button>
   </div>
-}
+})
 
 function FormDesignerInner() {
   const [fields, setFields] = useState<FieldDefinition[]>([
@@ -69,6 +70,7 @@ function FormDesignerInner() {
     shouldUnregister: true,
   })
   const previewValues = watchPreview()
+  const deferredPreviewValues = useDeferredValue(previewValues)
   const fieldType = watch('type')
   const dependency = watch('dependency')
   const designerStore = useFormDesignerStore()
@@ -159,19 +161,19 @@ function FormDesignerInner() {
     setSubmitted(null)
   }
 
-  function moveField(from: number, to: number) {
+  const moveField = useCallback((from: number, to: number) => {
     if (from < 0 || to < 0 || from >= fields.length || to >= fields.length || from === to) return
     setFields((current) => arrayMove(current, from, to))
     collaboration.changed()
     setSubmitted(null)
-  }
+  }, [fields.length, collaboration])
 
-  function dragEnd(event: DragEndEvent) {
+  const dragEnd = useCallback((event: DragEndEvent) => {
     if (!event.over) return
     moveField(fields.findIndex((field) => field.id === event.active.id), fields.findIndex((field) => field.id === event.over?.id))
-  }
+  }, [fields, moveField])
 
-  const visibleFields = fields.filter((field) => isFieldVisible(field, fields, previewValues))
+  const visibleFields = useMemo(() => fields.filter((field) => isFieldVisible(field, fields, deferredPreviewValues)), [fields, deferredPreviewValues])
 
   async function publishToInventory() {
     const now = new Date().toISOString()
@@ -191,9 +193,7 @@ function FormDesignerInner() {
     saveFormToCatalog(form)
     setActiveInventoryForm(form.formId)
     try {
-      const env = (import.meta as ImportMeta & { env?: { VITE_API_BASE_URL?: string } }).env
-      const apiBase = env?.VITE_API_BASE_URL?.replace(/\/$/, '') ?? ''
-      const response = await fetch(`${apiBase}/api/forms`, {
+      const response = await fetchWithTimeout('/api/forms', 10000, undefined, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),

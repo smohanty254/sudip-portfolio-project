@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import { createContext, memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
 import { Button, Chip } from '@mui/material'
 import { AgGridReact } from 'ag-grid-react'
 import { AllCommunityModule, ModuleRegistry, themeQuartz } from 'ag-grid-community'
@@ -10,6 +10,7 @@ import { fetchWithTimeout, useAppSettings } from './settings'
 import SettingsPage from './SettingsPage'
 import PortfolioChat from './PortfolioChat'
 import { getActiveInventoryForm, type CatalogForm } from '../../shared/form-catalog'
+import { PageIntro, StatusBanner } from '../../shared/react-primitives'
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Link,
@@ -197,15 +198,15 @@ function OverviewPage() {
   )
 }
 
-function Stat({ value, label }: { value: string; label: string }) {
+const Stat = memo(function Stat({ value, label }: { value: string; label: string }) {
   return <div className="stat-card"><strong>{value}</strong><small>{label}</small></div>
-}
+})
 
 function SectionHeading({ kicker, title, action, to }: { kicker: string; title: string; action?: string; to?: '/' | '/projects' | '/architecture' }) {
   return <div className="section-heading"><div><div className="section-kicker">{kicker}</div><h2>{title}</h2></div>{action && to && <Link to={to} className="text-link">{action} <span>→</span></Link>}</div>
 }
 
-function ProjectCard({ project }: { project: typeof projects[number] }) {
+const ProjectCard = memo(function ProjectCard({ project }: { project: typeof projects[number] }) {
   return (
     <article className={`project-card project-${project.number}`}>
       <div className="project-card-top"><span>PROJECT / {project.number}</span><span className="project-arrow">↗</span></div>
@@ -214,7 +215,7 @@ function ProjectCard({ project }: { project: typeof projects[number] }) {
       <div className="project-tags">{project.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
     </article>
   )
-}
+})
 
 function ProjectsPage() {
   return <div className="inner-page">
@@ -242,6 +243,7 @@ const inventoryColumns: ColDef<InventoryItem>[] = [
 function InventoryPage() {
   const [activeForm, setActiveForm] = useState<CatalogForm | null>(() => getActiveInventoryForm())
   const [formValues, setFormValues] = useState<Record<string, string>>({})
+  const deferredFormValues = useDeferredValue(formValues)
   const [mutationError, setMutationError] = useState('')
   const settings = useAppSettings()
   const queryClient = useQueryClient()
@@ -288,9 +290,9 @@ function InventoryPage() {
     }
   }
 
-  const lowStock = items.filter((item) => item.stock < 10).length
+  const lowStock = useMemo(() => items.filter((item) => item.stock < 10).length, [items])
 
-  async function refreshActiveForm() {
+  const refreshActiveForm = useCallback(async () => {
     try {
       const response = await fetchWithTimeout('/api/forms/active', 10000)
       const form = await response.json() as unknown
@@ -301,11 +303,11 @@ function InventoryPage() {
     } catch {
       setActiveForm(getActiveInventoryForm())
     }
-  }
+  }, [])
 
   useEffect(() => {
     void refreshActiveForm()
-  }, [])
+  }, [refreshActiveForm])
 
   async function submitDesignedForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -355,12 +357,12 @@ function InventoryPage() {
       <form className="designer-form" onSubmit={submitDesignedForm}>
         {activeForm.fields.map((field) => <label key={field.id} htmlFor={`inventory-${field.id}`}>
           {field.label}{field.required && <span className="required-star" aria-hidden="true"> *</span>}
-          {field.type === 'select' ? <select id={`inventory-${field.id}`} required={field.required} value={formValues[field.id] ?? ''} onChange={(event) => setFormValues((current) => ({ ...current, [field.id]: event.target.value }))}><option value="">Choose {field.label}</option>{field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : <input id={`inventory-${field.id}`} type={field.type === 'computed' ? 'text' : field.type} required={field.required} disabled={field.type === 'computed'} value={formValues[field.id] ?? ''} onChange={(event) => setFormValues((current) => ({ ...current, [field.id]: event.target.value }))} />}
+          {field.type === 'select' ? <select id={`inventory-${field.id}`} required={field.required} value={deferredFormValues[field.id] ?? ''} onChange={(event) => setFormValues((current) => ({ ...current, [field.id]: event.target.value }))}><option value="">Choose {field.label}</option>{field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : <input id={`inventory-${field.id}`} type={field.type === 'computed' ? 'text' : field.type} required={field.required} disabled={field.type === 'computed'} value={deferredFormValues[field.id] ?? ''} onChange={(event) => setFormValues((current) => ({ ...current, [field.id]: event.target.value }))} />}
         </label>)}
         <button className="mui-button" type="submit">Use form values</button>
       </form>
     </section>}
-    {error && <div className="error-banner" role="alert"><strong>API error</strong><span>{error}. Verify the Fastify API and Cosmos DB connection, then refresh.</span><button type="button" onClick={() => { setMutationError(''); void settings.refetch(); if (settings.data) void inventory.refetch() }}>Retry</button></div>}
+    {error && <StatusBanner tone="error" title="API error"><>{error}. Verify the Fastify API and Cosmos DB connection, then refresh.</><button type="button" onClick={() => { setMutationError(''); void settings.refetch(); if (settings.data) void inventory.refetch() }}>Retry</button></StatusBanner>}
     <section className={`grid-panel${compact ? ' grid-compact' : ''}`}>
       <div className="grid-heading"><div><span className="section-kicker">LIVE DATA</span><h2>Inventory catalog</h2></div><span className="grid-records">{loading ? 'LOADING…' : `${items.length} RECORDS`}</span></div>
       {loading ? <div className="grid-loading">Connecting to the API…</div> : items.length === 0 && !error ? <div className="empty-state">{writesEnabled ? 'No inventory items yet. Add one above to create the first record.' : 'No inventory items available.'}</div> : <div className="inventory-grid"><AgGridReact rowData={items} columnDefs={inventoryColumns} theme={themeQuartz} domLayout="autoHeight" animateRows /></div>}
@@ -406,9 +408,6 @@ function LegacyRouterDemo() {
   </MemoryRouter>
 }
 
-function PageIntro({ eyebrow, title, description }: { eyebrow: string; title: ReactNode; description: string }) {
-  return <header className="page-intro"><div className="section-kicker">{eyebrow}</div><h1>{title}</h1><p>{description}</p></header>
-}
 
 const rootRoute = createRootRoute({ component: AppShell })
 const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: OverviewPage })

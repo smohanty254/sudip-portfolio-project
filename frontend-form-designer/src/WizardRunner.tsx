@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { FormTemplate, FormQuestion } from './form-template'
@@ -10,7 +10,7 @@ function questionIsHidden(question: FormQuestion, values: Record<string, unknown
   ))
 }
 
-export function WizardRunner({ template }: { template: FormTemplate }) {
+export const WizardRunner = memo(function WizardRunner({ template }: { template: FormTemplate }) {
   const [stepIndex, setStepIndex] = useState(0)
   const [submitted, setSubmitted] = useState<Record<string, unknown> | null>(null)
   const section = [...template.sections].sort((left, right) => left.orderIndex - right.orderIndex)[stepIndex]
@@ -49,7 +49,7 @@ export function WizardRunner({ template }: { template: FormTemplate }) {
   const visibleQuestions = getQuestionsForSection(section).filter((question) => !questionIsHidden(question, values))
   const progress = ((stepIndex + 1) / template.sections.length) * 100
 
-  function calculateNextStep(): number {
+  const calculateNextStep = useCallback((): number => {
     for (const question of getQuestionsForSection(section)) {
       for (const rule of question.conditionalLogic ?? []) {
         if (rule.action === 'SKIP_TO_STEP' && evaluateRule(rule, values) && rule.targetStepId) {
@@ -59,18 +59,18 @@ export function WizardRunner({ template }: { template: FormTemplate }) {
       }
     }
     return Math.min(stepIndex + 1, template.sections.length - 1)
-  }
+  }, [section, stepIndex, template.sections, values])
 
-  async function next() {
+  const next = useCallback(async () => {
     const valid = await form.trigger()
     if (!valid) return
     setStepIndex(calculateNextStep())
-  }
+  }, [calculateNextStep, form])
 
-  async function submit() {
+  const submit = useCallback(async () => {
     const valid = await form.trigger()
     if (valid) setSubmitted(values)
-  }
+  }, [form, values])
 
   return <section className="wizard-runner">
     <header className="wizard-header">
@@ -101,4 +101,4 @@ export function WizardRunner({ template }: { template: FormTemplate }) {
       </div>
     </form>}
   </section>
-}
+})

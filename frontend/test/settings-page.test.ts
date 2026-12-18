@@ -43,7 +43,12 @@ test('saves settings using an access token and displays authorization failures',
     fireEvent.click(screen.getByRole('button', { name: 'Sign in and save' }))
     await screen.findByText('Settings saved.')
     const request = fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT').at(-1)
-    expect(request?.[1]?.headers).toEqual({ 'Content-Type': 'application/json', Authorization: 'Bearer test-token' })
+    expect(request?.[1]?.headers).toMatchObject({
+      'content-type': 'application/json',
+      authorization: 'Bearer test-token',
+      accept: 'application/json',
+      'x-requested-with': 'XMLHttpRequest',
+    })
     deny = true
     fireEvent.change(input, { target: { value: '4000' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in and save' }))
@@ -54,7 +59,12 @@ test('saves settings using an access token and displays authorization failures',
       fireEvent.click(screen.getByRole('button', { name: 'Sign in and save' }))
       expect(await screen.findByText('Settings saved.')).toBeTruthy()
       const lastRequest = fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT').at(-1)
-      expect(lastRequest?.[1]?.headers).toEqual({ 'Content-Type': 'application/json', Authorization: 'Bearer popup-token' })
+      expect(lastRequest?.[1]?.headers).toMatchObject({
+        'content-type': 'application/json',
+        authorization: 'Bearer popup-token',
+        accept: 'application/json',
+        'x-requested-with': 'XMLHttpRequest',
+      })
     } finally {
       silent.mockRestore()
     }

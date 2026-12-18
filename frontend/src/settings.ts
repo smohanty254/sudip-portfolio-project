@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { apiUrl, secureFetch } from '../../shared/secure-fetch'
 
 export type AppSettings = { queryTimeoutMs: number }
 
@@ -11,17 +12,10 @@ export function parseAppSettings(input: unknown): AppSettings {
   return { queryTimeoutMs: timeout }
 }
 
-export function apiUrl(path: string): string {
-  const env = (import.meta as ImportMeta & { env?: { VITE_API_BASE_URL?: string } }).env
-  const baseUrl = env?.VITE_API_BASE_URL?.trim()
-  return baseUrl ? `${baseUrl.replace(/\/$/, '')}${path}` : path
-}
+export { apiUrl }
 
 export async function fetchWithTimeout(url: string, timeoutMs: number, signal?: AbortSignal, init?: RequestInit) {
-  const timeout = AbortSignal.timeout(timeoutMs)
-  const response = await fetch(apiUrl(url), { ...init, signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
-  if (!response.ok) throw new Error(`Request failed (${response.status})`)
-  return response
+  return secureFetch(url, timeoutMs, signal, init)
 }
 
 export function useAppSettings() {
