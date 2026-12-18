@@ -1,3 +1,5 @@
+@import '../../shared/styles.css';
+
 :root {
   font-family: 'Segoe UI', Arial, sans-serif;
   color: #dce5f4;
@@ -294,7 +296,10 @@ a { color: inherit; }
   .hero-coordinate { right: 9%; bottom: 9px; }
   .hero-meta { flex-wrap: wrap; gap: 10px 18px; }
   .stats-row { grid-template-columns: repeat(2,1fr); }
-  .intro-grid,.form-lab-grid,.architecture-grid,.cloud-panel { grid-template-columns: 1fr; gap: 13px; }
+  .intro-grid,.architecture-grid,.cloud-panel { grid-template-columns: 1fr; gap: 13px; }
+  .form-lab-grid { grid-template-columns: 1fr; gap: 13px; overflow: visible; }
+  .field-palette,.logic-inspector { width: 100%; }
+  .designer-toolbar { align-items: flex-start; gap: 10px; }
   .project-grid { grid-template-columns: 1fr; }
   .project-card>p { min-height: auto; }
   .project-visual,.project-grid-page .project-visual { height: 115px; }
@@ -312,6 +317,28 @@ a { color: inherit; }
   .add-item-form { flex-wrap: wrap; }
   .add-item-form input { flex: 1 1 100px; }
   .lab-note { align-items: flex-start; flex-direction: column; gap: 7px; }
+}
+
+@media (min-width: 1181px) {
+  .form-lab-grid { min-width: 0; }
+  .field-palette,.logic-inspector,.lab-panel { min-width: 0; }
+  .designer-form { min-width: 0; }
+  .designer-form fieldset { min-width: 0; }
+}
+
+@media (min-width: 761px) and (max-width: 1180px) {
+  .form-lab-grid { grid-template-columns: 150px minmax(260px, 1fr) 190px; }
+  .preview-panel { grid-column: 1 / -1; }
+}
+
+@media (max-width: 760px) {
+  .field-row { grid-template-columns: 36px 32px minmax(0, 1fr) repeat(4, 32px); gap: 4px; }
+  .field-row strong { font-size: 9px; }
+  .field-row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .designer-toolbar { flex-wrap: wrap; }
+  .mode-switch { width: 100%; }
+  .step-controls { width: 100%; flex-wrap: wrap; }
+  .step-controls input { width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

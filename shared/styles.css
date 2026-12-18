@@ -506,7 +506,9 @@ textarea:focus-visible {
 }
 
 .form-lab-grid {
-  grid-template-columns: 180px minmax(300px, 1.25fr) 210px minmax(280px, 1fr);
+  grid-template-columns: 180px minmax(280px, 1fr) 210px minmax(280px, 1fr);
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .step-tabs {
