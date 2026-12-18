@@ -8,6 +8,13 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 
 jest.unstable_mockModule('../src/FormDesignerRemote', () => ({ default: () => null }))
 jest.unstable_mockModule('../src/SettingsPage', () => ({ default: () => null }))
+jest.unstable_mockModule('../src/entra-session', () => ({
+  useEntraSession: () => ({
+    account: { username: 'admin@example.com' }, isAdmin: true, ready: true, busy: false, error: '',
+    signIn: jest.fn(), signOut: jest.fn(), getAccessToken: jest.fn(async () => 'test-token'),
+  }),
+}))
+
 jest.unstable_mockModule('ag-grid-react', () => ({
   AgGridReact: ({ rowData }: { rowData: { name: string }[] }) =>
     React.createElement('div', null, rowData.map((item) => React.createElement('span', { key: item.name }, item.name))),

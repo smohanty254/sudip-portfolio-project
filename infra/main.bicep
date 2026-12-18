@@ -22,6 +22,15 @@ param sessionId string = 'af6fc8c0-ccd7-4cce-957f-cfb1debdc0d4'
 @description('Identity shown on resource tags.')
 param deployedBy string = 'Sudip Mohanty'
 
+@description('Microsoft Entra tenant ID.')
+param entraTenantId string = ''
+
+@description('Microsoft Entra API application client ID.')
+param entraApiClientId string = ''
+
+@description('Microsoft Entra SPA application client ID.')
+param entraSpaClientId string = ''
+
 var tags = {
   app: 'sudip-fullstack-showcase'
   environment: 'production'
@@ -150,6 +159,9 @@ resource containerApp 'Microsoft.App/containerApps@2025-01-01' = {
             { name: 'DATABASE_URL', value: databaseUrl }
             { name: 'COSMOS_ENDPOINT', value: cosmosAccount.properties.documentEndpoint }
             { name: 'AZURE_CLIENT_ID', value: managedIdentity.properties.clientId }
+            { name: 'ENTRA_TENANT_ID', value: entraTenantId }
+            { name: 'ENTRA_API_CLIENT_ID', value: entraApiClientId }
+            { name: 'ENTRA_SPA_CLIENT_ID', value: entraSpaClientId }
           ]
           probes: [
             {

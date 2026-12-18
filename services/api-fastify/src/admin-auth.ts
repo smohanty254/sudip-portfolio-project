@@ -31,8 +31,9 @@ export function createAdminAuthorizer(config?: AdminAuthConfig, keySet?: JWTVeri
     }
     if (payload.tid !== tenantId || payload.azp !== spaClientId ||
         typeof payload.scp !== 'string' || !payload.scp.split(' ').includes('access_as_user') ||
-        !Array.isArray(payload.roles) || !payload.roles.includes('Settings.Admin')) {
-      throw new ForbiddenException('Settings administrator role required')
+        !Array.isArray(payload.roles) ||
+        !payload.roles.some((role) => typeof role === 'string' && ['Settings.Admin', 'System.Admin', 'System Administrator', 'Admin'].includes(role))) {
+      throw new ForbiddenException('Settings or System administrator role required')
     }
     if (typeof payload.exp !== 'number') throw new UnauthorizedException('Invalid access token')
     return payload.exp * 1000

@@ -40,7 +40,8 @@ export class ApiController {
   }
 
   @Post('inventory')
-  createInventory(@Body() body: unknown) {
+  async createInventory(@Headers('authorization') authorization: string | undefined, @Body() body: unknown) {
+    await this.authorizeAdmin(authorization)
     return this.inventory.create(body)
   }
 
@@ -60,7 +61,8 @@ export class ApiController {
   }
 
   @Post('forms')
-  async saveForm(@Body() body: unknown) {
+  async saveForm(@Headers('authorization') authorization: string | undefined, @Body() body: unknown) {
+    await this.authorizeAdmin(authorization)
     try {
       return await this.forms.saveForm(body)
     } catch (error) {
@@ -69,7 +71,8 @@ export class ApiController {
   }
 
   @Post('forms/submissions')
-  async submitForm(@Body() body: unknown) {
+  async submitForm(@Headers('authorization') authorization: string | undefined, @Body() body: unknown) {
+    await this.authorizeAdmin(authorization)
     try {
       return await this.forms.submitForm(body)
     } catch (error) {

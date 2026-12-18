@@ -153,6 +153,9 @@ jobs:
         env:
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || 'https://ca-sudipfullstack-dev-af6f04.salmonpebble-d630746f.eastus2.azurecontainerapps.io' }}
           FORM_DESIGNER_REMOTE_URL: ${{ vars.FORM_DESIGNER_REMOTE_URL || 'https://gray-pond-02974550f.8.azurestaticapps.net/form-designer/remoteEntry.js' }}
+          VITE_ENTRA_TENANT_ID: ${{ vars.VITE_ENTRA_TENANT_ID }}
+          VITE_ENTRA_API_CLIENT_ID: ${{ vars.VITE_ENTRA_API_CLIENT_ID }}
+          VITE_ENTRA_SPA_CLIENT_ID: ${{ vars.VITE_ENTRA_SPA_CLIENT_ID }}
         run: ${{ inputs.build_command }}
       - name: Assemble frontend artifacts
         if: ${{ inputs.deploy_target == 'static-web-app' || inputs.deploy_target == 'static-assets' }}
@@ -249,6 +252,9 @@ jobs:
         env:
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || 'https://ca-sudipfullstack-dev-af6f04.salmonpebble-d630746f.eastus2.azurecontainerapps.io' }}
           FORM_DESIGNER_REMOTE_URL: ${{ vars.FORM_DESIGNER_REMOTE_URL || 'https://gray-pond-02974550f.8.azurestaticapps.net/form-designer/remoteEntry.js' }}
+          VITE_ENTRA_TENANT_ID: ${{ vars.VITE_ENTRA_TENANT_ID }}
+          VITE_ENTRA_API_CLIENT_ID: ${{ vars.VITE_ENTRA_API_CLIENT_ID }}
+          VITE_ENTRA_SPA_CLIENT_ID: ${{ vars.VITE_ENTRA_SPA_CLIENT_ID }}
         run: |
           npm ci
           npm run build --workspace @showcase/form-designer

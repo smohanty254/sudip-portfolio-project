@@ -14,6 +14,7 @@ import { secureFetch as fetchWithTimeout } from '../../shared/secure-fetch'
 import { FormDesignerStoreProvider, useFormDesignerStore } from './form-designer-store'
 import { WizardRunner } from './WizardRunner'
 import type { FormTemplate, FormQuestion } from './form-template'
+import { useEntraSession } from './entra-session'
 
 type FieldSettings = {
   label: string
@@ -28,23 +29,24 @@ type FieldSettings = {
 
 const emptySettings: FieldSettings = { label: '', type: 'text', required: false, min: '', max: '', dependency: '', equals: '', parentQuestionId: '' }
 
-const SortableField = memo(function SortableField({ field, index, count, onEdit, onRemove, onMove }: {
+const SortableField = memo(function SortableField({ field, index, count, readOnly, onEdit, onRemove, onMove }: {
   field: FieldDefinition
   index: number
   count: number
+  readOnly: boolean
   onEdit: () => void
   onRemove: () => void
   onMove: (direction: -1 | 1) => void
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: field.id })
   return <div ref={setNodeRef} className={`field-row${isDragging ? ' is-dragging' : ''}`} style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 10 : undefined }}>
-    <button className="drag-handle" type="button" {...attributes} {...listeners} aria-label={`Drag ${field.label} to reorder`}>↕</button>
+    <button className="drag-handle" type="button" disabled={readOnly} {...attributes} {...listeners} aria-label={`Drag ${field.label} to reorder`}>↕</button>
     <span className="field-index">{String(index + 1).padStart(2, '0')}</span>
     <div><strong>{field.label}</strong><small>{field.type} {field.required && '· required'} {field.visibleWhen && '· conditional'}</small></div>
-    <button type="button" aria-label={`Move ${field.label} up`} disabled={index === 0} onClick={() => onMove(-1)}>↑</button>
-    <button type="button" aria-label={`Move ${field.label} down`} disabled={index === count - 1} onClick={() => onMove(1)}>↓</button>
-    <button type="button" aria-label={`Edit ${field.label}`} onClick={onEdit}>Edit</button>
-    <button type="button" aria-label={`Remove ${field.label}`} onClick={onRemove}>×</button>
+    <button type="button" aria-label={`Move ${field.label} up`} disabled={readOnly || index === 0} onClick={() => onMove(-1)}>↑</button>
+    <button type="button" aria-label={`Move ${field.label} down`} disabled={readOnly || index === count - 1} onClick={() => onMove(1)}>↓</button>
+    <button type="button" aria-label={`Edit ${field.label}`} disabled={readOnly} onClick={onEdit}>Edit</button>
+    <button type="button" aria-label={`Remove ${field.label}`} disabled={readOnly} onClick={onRemove}>×</button>
   </div>
 })
 
@@ -74,6 +76,8 @@ function FormDesignerInner() {
   const fieldType = watch('type')
   const dependency = watch('dependency')
   const designerStore = useFormDesignerStore()
+  const entra = useEntraSession()
+  const readOnly = !entra.isAdmin
   useEffect(() => {
     designerStore.setTemplate((current) => {
       const questions: FormQuestion[] = fields.map((field, index) => ({
@@ -99,6 +103,7 @@ function FormDesignerInner() {
   )
 
   function saveField(values: FieldSettings) {
+    if (readOnly) { setConfigurationError('Administrator sign-in is required to edit fields.') ; return }
     let bounds: { min?: number; max?: number }
     try {
       bounds = parseBounds(values.type, values.min, values.max)
@@ -138,6 +143,7 @@ function FormDesignerInner() {
   }
 
   function editField(field: FieldDefinition) {
+    if (readOnly) return
     reset({
       label: field.label, type: field.type, required: field.required,
       min: field.min?.toString() ?? '', max: field.max?.toString() ?? '',
@@ -149,6 +155,7 @@ function FormDesignerInner() {
   }
 
   function removeField(id: string) {
+    if (readOnly) return
     if (fields.some((field) => field.visibleWhen?.fieldId === id)) {
       setConfigurationError('Remove or change dependent visibility rules before deleting this field.')
       return
@@ -162,11 +169,12 @@ function FormDesignerInner() {
   }
 
   const moveField = useCallback((from: number, to: number) => {
+    if (readOnly) return
     if (from < 0 || to < 0 || from >= fields.length || to >= fields.length || from === to) return
     setFields((current) => arrayMove(current, from, to))
     collaboration.changed()
     setSubmitted(null)
-  }, [fields.length, collaboration])
+  }, [fields.length, collaboration, readOnly])
 
   const dragEnd = useCallback((event: DragEndEvent) => {
     if (!event.over) return
@@ -176,6 +184,7 @@ function FormDesignerInner() {
   const visibleFields = useMemo(() => fields.filter((field) => isFieldVisible(field, fields, deferredPreviewValues)), [fields, deferredPreviewValues])
 
   async function publishToInventory() {
+    if (readOnly) { setCatalogMessage('Administrator sign-in is required to publish a form.') ; return }
     const now = new Date().toISOString()
     const form = {
       formId: 'order_intake_v1',
@@ -193,9 +202,11 @@ function FormDesignerInner() {
     saveFormToCatalog(form)
     setActiveInventoryForm(form.formId)
     try {
+      const accessToken = await entra.getAccessToken()
+      if (!accessToken) throw new Error('Administrator sign-in is required')
       const response = await fetchWithTimeout('/api/forms', 10000, undefined, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
         body: JSON.stringify(form),
       })
       if (!response.ok) throw new Error(`Form save failed (${response.status})`)
@@ -242,7 +253,7 @@ function FormDesignerInner() {
         <p>{collaboration.conflict ? 'The shared form changed. Your local edits are preserved; reload to discard them before saving.' : collaboration.dirty ? 'You have unsaved local edits.' : collaboration.status === 'ready' ? 'Your form matches the latest shared revision.' : 'The shared form is not synchronized.'}</p>
         {collaboration.status === 'offline' && <button type="button" disabled={!collaboration.authReady} onClick={() => { void collaboration.connect() }}>Sign in to collaborate</button>}
         {fieldDraftDirty && <p>Save or cancel the field configuration before saving the shared form.</p>}
-        <button type="button" disabled={!collaboration.dirty || fieldDraftDirty || collaboration.saving || collaboration.conflict || collaboration.status !== 'ready'} onClick={() => collaboration.save(fields)}>Save shared form</button>
+        <button type="button" disabled={readOnly || !collaboration.dirty || fieldDraftDirty || collaboration.saving || collaboration.conflict || collaboration.status !== 'ready'} onClick={() => collaboration.save(fields)}>Save shared form</button>
         <button type="button" disabled={collaboration.saving || collaboration.status === 'offline'} onClick={() => {
           if (collaboration.status === 'ready') { setEditing(null); reset(emptySettings); setConfigurationError('') }
           collaboration.reload()
@@ -250,11 +261,15 @@ function FormDesignerInner() {
         {collaboration.error && <p role="alert">{collaboration.error}</p>}
       </div>}
       <div className="designer-toolbar">
+        <div className="admin-session" role="status">
+          {entra.ready && (!entra.isAdmin ? <button type="button" disabled={entra.busy} onClick={() => { void entra.signIn() }}>{entra.busy ? 'Signing in…' : 'Admin sign in'}</button> : <span>Administrator signed in</span>)}
+          {entra.error && <span role="alert">{entra.error}</span>}
+        </div>
         <div className="mode-switch" role="group" aria-label="Designer mode">
           <button type="button" className={designerStore.mode === 'builder' ? 'active' : ''} onClick={() => designerStore.setMode('builder')}>Builder</button>
           <button type="button" className={designerStore.mode === 'preview' ? 'active' : ''} onClick={() => designerStore.setMode('preview')}>Preview</button>
         </div>
-        <button type="button" onClick={designerStore.addSection}>Add step</button>
+        <button type="button" disabled={readOnly} onClick={designerStore.addSection}>Add step</button>
       </div>
       <div className="step-tabs" role="tablist" aria-label="Form steps">
         {designerStore.template.sections.map((section, index) => <button type="button" role="tab" aria-selected={designerStore.selectedSectionId === section.id} className={designerStore.selectedSectionId === section.id ? 'active' : ''} key={section.id} onClick={() => designerStore.setSelectedSectionId(section.id)}>
@@ -264,17 +279,17 @@ function FormDesignerInner() {
       <div className="step-controls">
         {designerStore.template.sections.map((section, index) => <div key={section.id} className={designerStore.selectedSectionId === section.id ? 'active' : ''}>
           {designerStore.selectedSectionId === section.id && <>
-            <input aria-label="Step title" value={section.title} onChange={(event) => designerStore.setTemplate((current) => ({ ...current, sections: current.sections.map((item) => item.id === section.id ? { ...item, title: event.target.value } : item) }))} />
-            <button type="button" disabled={index === 0} onClick={() => designerStore.reorderSections(index, index - 1)}>←</button>
-            <button type="button" disabled={index === designerStore.template.sections.length - 1} onClick={() => designerStore.reorderSections(index, index + 1)}>→</button>
-            <button type="button" disabled={designerStore.template.sections.length === 1} onClick={() => designerStore.deleteSection(section.id)}>Delete step</button>
+            <input aria-label="Step title" disabled={readOnly} value={section.title} onChange={(event) => designerStore.setTemplate((current) => ({ ...current, sections: current.sections.map((item) => item.id === section.id ? { ...item, title: event.target.value } : item) }))} />
+            <button type="button" disabled={readOnly || index === 0} onClick={() => designerStore.reorderSections(index, index - 1)}>←</button>
+            <button type="button" disabled={readOnly || index === designerStore.template.sections.length - 1} onClick={() => designerStore.reorderSections(index, index + 1)}>→</button>
+            <button type="button" disabled={readOnly || designerStore.template.sections.length === 1} onClick={() => designerStore.deleteSection(section.id)}>Delete step</button>
           </>}
         </div>)}
       </div>
       {designerStore.mode === 'preview' ? <WizardRunner template={designerStore.template} /> : <div className="form-lab-grid">
         <aside className="field-palette">
           <div className="panel-heading"><div><span className="section-kicker">FIELD PALETTE</span><h2>Add fields</h2></div></div>
-          {(['text', 'number', 'select', 'checkbox', 'file', 'date'] as const).map((type) => <button type="button" key={type} draggable onDragStart={(event) => event.dataTransfer.setData('form-field-type', type)} onClick={() => {
+          {(['text', 'number', 'select', 'checkbox', 'file', 'date'] as const).map((type) => <button type="button" key={type} disabled={readOnly} draggable={!readOnly} onDragStart={(event) => event.dataTransfer.setData('form-field-type', type)} onClick={() => {
             const labels = { text: 'Text field', number: 'Number field', select: 'Dropdown', checkbox: 'Checkbox', file: 'File upload', date: 'Date' }
             const next: FieldDefinition = { id: crypto.randomUUID(), label: labels[type], type: type as FieldDefinition['type'], required: false }
             setFields((current) => [...current, next])
@@ -284,7 +299,7 @@ function FormDesignerInner() {
         <section className="lab-panel">
           <div className="panel-heading"><div><span className="section-kicker">FIELD CONFIGURATION</span><h2>Design your form</h2></div><span className="panel-count">{fields.length} FIELDS</span></div>
           <form id="form-designer-controls" className="designer-form" noValidate onChange={() => { if (collaboration.status !== 'local') collaboration.changed() }} onSubmit={(event) => { void handleSubmit(saveField)(event) }}>
-            <fieldset>
+            <fieldset disabled={readOnly}>
               <legend className="sr-only">Field settings</legend>
             <label>Field label<input {...register('label', { validate: validateFieldLabel })} aria-invalid={Boolean(errors.label)} aria-describedby={errors.label ? 'field-label-error' : undefined} placeholder="e.g. Department" />{errors.label && <span id="field-label-error" role="alert">{errors.label.message}</span>}</label>
             <label>Input type<select {...register('type')}><option value="text">Short text</option><option value="email">Email</option><option value="number">Number</option></select></label>
@@ -296,7 +311,7 @@ function FormDesignerInner() {
             {dependency && <label>Equals value<input {...register('equals')} /></label>}
             {configurationError && <span role="alert">{configurationError}</span>}
             </fieldset>
-            <Button type="submit" variant="contained" disableElevation className="mui-button">{editing ? 'Save field' : 'Add field'} <span>＋</span></Button>
+            <Button type="submit" variant="contained" disableElevation className="mui-button" disabled={readOnly}>{editing ? 'Save field' : 'Add field'} <span>＋</span></Button>
             {(editing || fieldDraftDirty) && <button type="button" onClick={() => { setEditing(null); reset(emptySettings); setConfigurationError('') }}>Cancel editing</button>}
           </form>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
@@ -308,7 +323,7 @@ function FormDesignerInner() {
                 const labels: Record<string, string> = { text: 'Text field', number: 'Number field', select: 'Dropdown', checkbox: 'Checkbox', file: 'File upload', date: 'Date' }
                 setFields((current) => [...current, { id: crypto.randomUUID(), label: labels[type] ?? 'Field', type, required: false }])
                 collaboration.changed()
-              }}>{fields.map((field, index) => <SortableField key={field.id} field={field} index={index} count={fields.length} onEdit={() => editField(field)} onRemove={() => removeField(field.id)} onMove={(direction) => moveField(index, index + direction)} />)}</div>
+              }}>{fields.map((field, index) => <SortableField key={field.id} field={field} index={index} count={fields.length} readOnly={readOnly} onEdit={() => editField(field)} onRemove={() => removeField(field.id)} onMove={(direction) => moveField(index, index + direction)} />)}</div>
             </SortableContext>
           </DndContext>
         </section>
@@ -365,7 +380,7 @@ function FormDesignerInner() {
           </form>}
           {submitted && <div className="submission-result" role="status" aria-live="polite" aria-atomic="true"><span>FORM SUBMITTED</span><pre>{JSON.stringify(submitted, null, 2)}</pre></div>}
           <div className="preview-actions catalog-actions">
-            <Button type="button" variant="outlined" disableElevation className="mui-button" onClick={publishToInventory}>Use in Inventory</Button>
+            <Button type="button" variant="outlined" disableElevation className="mui-button" disabled={readOnly} onClick={publishToInventory}>Use in Inventory</Button>
             <Button type="button" variant="text" disableElevation className="mui-button" onClick={exportSchema}>Export JSON</Button>
           </div>
           {catalogMessage && <p className="catalog-message" role="status">{catalogMessage}</p>}

@@ -13,6 +13,9 @@ const collaboration = {
   changed: jest.fn(), connect: jest.fn(), save: jest.fn(), reload: jest.fn(),
 }
 jest.unstable_mockModule('../src/use-collaboration', () => ({ useCollaboration: () => collaboration }))
+jest.unstable_mockModule('../src/entra-session', () => ({
+  useEntraSession: () => ({ account: { username: 'admin@example.com' }, isAdmin: true, ready: true, busy: false, error: '', signIn: jest.fn(), getAccessToken: jest.fn(async () => 'test-token') }),
+}))
 
 afterEach(() => {
   Object.assign(collaboration, { status: 'local', dirty: false, conflict: false, error: '', saving: false, authReady: false })

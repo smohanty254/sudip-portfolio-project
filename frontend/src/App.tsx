@@ -11,6 +11,7 @@ import SettingsPage from './SettingsPage'
 import PortfolioChat from './PortfolioChat'
 import { getActiveInventoryForm, type CatalogForm } from '../../shared/form-catalog'
 import { PageIntro, StatusBanner } from '../../shared/react-primitives'
+import { useEntraSession } from './entra-session'
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Link,
@@ -36,6 +37,8 @@ type InventoryItem = {
 type AppShellContextValue = {
   compact: boolean
   toggleCompact: () => void
+  isAdmin: boolean
+  getAccessToken: () => Promise<string | null>
 }
 
 const AppShellContext = createContext<AppShellContextValue | null>(null)
@@ -61,11 +64,12 @@ const projects = [
 
 function AppShell() {
   const [compact, setCompact] = useState(false)
+  const entra = useEntraSession()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const toggleCompact = () => setCompact((value) => !value)
 
   return (
-    <AppShellContext.Provider value={{ compact, toggleCompact }}>
+    <AppShellContext.Provider value={{ compact, toggleCompact, isAdmin: entra.isAdmin, getAccessToken: entra.getAccessToken }}>
       <div className={`app-shell${compact ? ' is-compact' : ''}`}>
         <aside className="sidebar">
           <Link to="/" className="brand" aria-label="Sudip Mohanty home">
@@ -97,6 +101,7 @@ function AppShell() {
             <div className="topbar-actions">
               <span className="topbar-location"><span>⌖</span> Bhubaneswar, India</span>
               <button className="icon-button" type="button" onClick={toggleCompact} aria-label="Toggle compact layout" title="Toggle compact layout">◐</button>
+              {entra.ready && (!entra.isAdmin ? <button type="button" className="resume-link" disabled={entra.busy} onClick={() => { void entra.signIn() }}>{entra.busy ? 'Signing in…' : 'Admin sign in'}</button> : <button type="button" className="resume-link" disabled={entra.busy} onClick={() => { void entra.signOut() }}>Sign out</button>)}
               <a className="resume-link" href="mailto:sudipmhnt@gmail.com">Contact <span>↗</span></a>
             </div>
           </header>
@@ -250,7 +255,7 @@ function InventoryPage() {
   const [name, setName] = useState('')
   const [category, setCategory] = useState('')
   const [stock, setStock] = useState('10')
-  const { compact } = useAppShell()
+  const { compact, isAdmin, getAccessToken } = useAppShell()
 
   const inventory = useQuery({
     queryKey: ['inventory', settings.data?.queryTimeoutMs],
@@ -273,12 +278,15 @@ function InventoryPage() {
 
   async function addItem(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!isAdmin) { setMutationError('Administrator sign-in is required to add inventory.') ; return }
     setMutationError('')
     try {
       if (!settings.data) throw new Error('Application settings unavailable')
+      const accessToken = await getAccessToken()
+      if (!accessToken) throw new Error('Administrator sign-in is required.')
       await fetchWithTimeout('/api/inventory', settings.data.queryTimeoutMs, undefined, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
         body: JSON.stringify({ name, category, stock: Number(stock) }),
       })
       setName('')
@@ -311,6 +319,7 @@ function InventoryPage() {
 
   async function submitDesignedForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!isAdmin) { setMutationError('Administrator sign-in is required to use form values.') ; return }
     const requiredFields = activeForm?.fields.filter((field) => field.required) ?? []
     const missing = requiredFields.find((field) => !formValues[field.id]?.trim())
     if (missing) {
@@ -325,9 +334,11 @@ function InventoryPage() {
     }
     try {
       if (activeForm) {
+        const accessToken = await getAccessToken()
+        if (!accessToken) throw new Error('Administrator sign-in is required.')
         await fetchWithTimeout('/api/forms/submissions', 10000, undefined, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
           body: JSON.stringify({ formId: activeForm.formId, values: formValues }),
         })
       }
@@ -345,14 +356,14 @@ function InventoryPage() {
     <PageIntro eyebrow="INTERACTIVE LAB / 02" title={<>Operations, at a<br /><em>glance.</em></>} description="A working inventory screen backed by Azure Cosmos DB, Fastify REST endpoints, and forms created in the form designer." />
     <div className="inventory-toolbar">
       <div className="inventory-metrics"><div><strong>{items.length}</strong><small>CATALOG ITEMS</small></div><div><strong>{lowStock}</strong><small>NEEDS ATTENTION</small></div><div><strong>{activeForm ? activeForm.title : 'Cosmos DB'}</strong><small>{activeForm ? 'ACTIVE FORM' : 'DATA STORE'}</small></div></div>
-      {writesEnabled ? <form className="add-item-form" onSubmit={(event) => { void addItem(event) }}>
+      {writesEnabled && isAdmin ? <form className="add-item-form" onSubmit={(event) => { void addItem(event) }}>
         <input aria-label="Item name" value={name} onChange={(event) => setName(event.target.value)} placeholder="New item name" required />
         <input aria-label="Category" value={category} onChange={(event) => setCategory(event.target.value)} placeholder="Category" required />
         <input aria-label="Stock quantity" type="number" min="0" value={stock} onChange={(event) => setStock(event.target.value)} className="stock-input" required />
         <Button type="submit" variant="contained" disableElevation className="mui-button">Add item <span>＋</span></Button>
-      </form> : writesEnabled === false ? <p>Inventory is read-only.</p> : null}
+      </form> : <p>Inventory is read-only for this account.</p>}
     </div>
-    {activeForm && <section className="designed-form-panel" aria-labelledby="designed-form-title">
+    {activeForm && isAdmin && <section className="designed-form-panel" aria-labelledby="designed-form-title">
       <div className="grid-heading"><div><span className="section-kicker">FORM DESIGNER</span><h2 id="designed-form-title">{activeForm.title}</h2></div><button type="button" onClick={refreshActiveForm}>Refresh form</button></div>
       <form className="designer-form" onSubmit={submitDesignedForm}>
         {activeForm.fields.map((field) => <label key={field.id} htmlFor={`inventory-${field.id}`}>

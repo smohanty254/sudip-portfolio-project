@@ -15,6 +15,7 @@ test('requires a valid scoped Entra access token with the admin role', async () 
       .setIssuedAt().setExpirationTime('5m').sign(privateKey)
   }
   await authorize(`Bearer ${await token()}`)
+  await authorize(`Bearer ${await token({ roles: ['System.Admin'] })}`)
   await assert.rejects(authorize(), { status: 401 })
   await assert.rejects(authorize(`Bearer ${await token({}, undefined, 'other')}`), { status: 401 })
   await assert.rejects(authorize(`Bearer ${await token({}, 'https://login.microsoftonline.com/other/v2.0')}`), { status: 401 })

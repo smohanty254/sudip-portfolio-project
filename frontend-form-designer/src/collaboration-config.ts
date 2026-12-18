@@ -1,8 +1,8 @@
 import { PublicClientApplication } from '@azure/msal-browser'
 
-const tenantId: string | undefined = import.meta.env.VITE_ENTRA_TENANT_ID
-const spaClientId: string | undefined = import.meta.env.VITE_ENTRA_SPA_CLIENT_ID
-const apiClientId: string | undefined = import.meta.env.VITE_ENTRA_API_CLIENT_ID
+const tenantId: string | undefined = import.meta.env?.VITE_ENTRA_TENANT_ID
+const spaClientId: string | undefined = import.meta.env?.VITE_ENTRA_SPA_CLIENT_ID
+const apiClientId: string | undefined = import.meta.env?.VITE_ENTRA_API_CLIENT_ID
 
 export const collaborationEnabled = import.meta.env.VITE_COLLABORATION_ENABLED === 'true'
 export const collaborationUrl = import.meta.env.VITE_COLLABORATION_URL || window.location.origin

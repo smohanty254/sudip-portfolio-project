@@ -42,7 +42,7 @@ test('navigates the shell and loads read-only inventory', async () => {
     expect(await screen.findByText('API connected')).toBeTruthy()
     fireEvent.click(screen.getByRole('link', { name: 'Inventory app' }))
     expect(await screen.findByText('Keyboard')).toBeTruthy()
-    expect(screen.getByText('Inventory is read-only.')).toBeTruthy()
+    expect(screen.getByText('Inventory is read-only for this account.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Add item/ })).toBeNull()
     fireEvent.click(screen.getByRole('link', { name: /^Architecture$/ }))
     await waitFor(() => expect(screen.getByText('Composable by design')).toBeTruthy())
