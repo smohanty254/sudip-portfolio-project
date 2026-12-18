@@ -1,5 +1,6 @@
 @import '../../shared/styles.css';
 
+/* Shared responsive application styles. */
 :root {
   font-family: 'Segoe UI', Arial, sans-serif;
   color: #dce5f4;
