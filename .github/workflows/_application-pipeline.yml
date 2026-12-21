@@ -206,7 +206,7 @@ jobs:
             echo 'path=services/api-express/Dockerfile' >> "$GITHUB_OUTPUT"
             echo 'image=sudip-portfolio-express-api' >> "$GITHUB_OUTPUT"
           fi
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: .
           file: ${{ steps.dockerfile.outputs.path }}
