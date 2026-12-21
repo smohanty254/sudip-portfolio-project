@@ -169,7 +169,7 @@ jobs:
             mkdir -p dist-deploy
             cp -R frontend-form-designer/dist/. dist-deploy/
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.app_name }}-build
           path: |
